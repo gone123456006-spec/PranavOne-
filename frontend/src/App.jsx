@@ -857,7 +857,8 @@ export default function App() {
               type="button"
               onClick={() => navigate('/register')}
             >
-              Register {regFeeLabel}
+              <span className="nav-register-label">Register</span>
+              <span className="nav-register-fee">{regFeeLabel}</span>
             </button>
             <button
               className="nav-admission"
@@ -873,7 +874,7 @@ export default function App() {
                 onClick={openSignInForm}
                 disabled={signingIn}
               >
-                {signingIn ? 'Please wait…' : 'Get Started'}
+                <span>{signingIn ? 'Please wait…' : 'Get Started'}</span>
                 <svg
                   className="nav-signin-chevron"
                   viewBox="0 0 24 24"
