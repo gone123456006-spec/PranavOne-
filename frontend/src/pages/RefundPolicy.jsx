@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import SEOHead from '../components/SEOHead.jsx'
 import './TermsConditions.css'
 
 const WHATSAPP_SUPPORT_PHONE = '919153832948'
@@ -31,6 +32,11 @@ export default function RefundPolicy() {
 
   return (
     <div className="terms-page">
+      <SEOHead
+        title="Refund Policy & 100% Job Assistance | Pranav One Institute Patna"
+        description="Refund Policy and 100% Job Placement Assistance terms for TallyPrime & Computer Course at Pranav One Institute, 206 Verma Center, Boring Road Chauraha, Patna."
+        canonical="https://pranavone.in/refund-policy"
+      />
       <header className="terms-top">
         <button
           className="terms-close"

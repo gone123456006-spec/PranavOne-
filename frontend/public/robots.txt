@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /tredsdash
+Disallow: /admin
+
+Sitemap: https://pranavone.in/sitemap.xml

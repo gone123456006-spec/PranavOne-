@@ -4,6 +4,7 @@ import { FilePdf, DownloadSimple } from '@phosphor-icons/react'
 import { apiUrl } from '../lib/api.js'
 import IndianFlag from '../components/IndianFlag.jsx'
 import AdmissionCongratulations from '../components/AdmissionReceipt.jsx'
+import SEOHead from '../components/SEOHead.jsx'
 import '../App.css'
 import './GetAdmission.css'
 import './Register.css'
@@ -234,6 +235,11 @@ export default function Register() {
 
   return (
     <div className="popup-overlay join-form-overlay get-admission-page" role="presentation">
+      <SEOHead
+        title="Course Registration Form — Reserve Your Seat for ₹499 | Pranav One Institute Patna"
+        description="Register for TallyPrime &amp; Computer Course at Pranav One Institute Patna for just ₹499. Fill the registration form to reserve your seat. Admission form available at Boring Road Chauraha, Patna."
+        canonical="https://pranavone.in/register"
+      />
       <div
         className="join-form-modal"
         role="dialog"

@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react'
 import { useAuth, getAccessToken } from './context/AuthContext.jsx'
 import { apiUrl } from './lib/api.js'
+import SEOHead from './components/SEOHead.jsx'
 import './App.css'
 
 const WHATSAPP_SUPPORT_PHONE = '919153832948'
@@ -360,7 +361,19 @@ const FAQ_ITEMS = [
   },
   {
     q: 'How do I join?',
-    a: 'Click “Join Now”, sign up with your name, Gmail and mobile number, and attend the live session. Our team will contact you with course details and the next batch schedule.',
+    a: 'Click “Join Now”, sign up with your name, Gmail and mobile number, or fill the Admission Form or Registration Form (₹499) online. Our team at 206 Verma Center, Boring Road Chauraha, Patna will guide you with the next batch schedule.',
+  },
+  {
+    q: 'Which is the best Tally institute in Patna with placement?',
+    a: 'Pranav One Institute at 206 Verma Center, Boring Road Chauraha, Patna is a leading TallyPrime and Computer Course institute in Patna, offering practical GST and accounting training with 100% job placement support.',
+  },
+  {
+    q: 'Where is Pranav One Institute located in Patna?',
+    a: 'Pranav One Institute is located at 206 Verma Center, Boring Road Chauraha, Patna – 800001, Bihar. Call +91 9155560423 or email support@gmail.com for admissions and batch timings.',
+  },
+  {
+    q: 'What is the TallyPrime course fee at Pranav One Patna?',
+    a: 'The 3-month TallyPrime & Computer Course fee is ₹5,000 (regular fee ₹12,000). You can reserve your seat by paying a ₹499 registration fee, which is fully adjusted in your admission fee.',
   },
 ]
 
@@ -790,6 +803,11 @@ export default function App() {
 
   return (
     <div className="page">
+      <SEOHead
+        title="Pranav One Institute — #1 TallyPrime &amp; Computer Course in Patna | 100% Placement"
+        description="Join Pranav One Institute at 206 Verma Center, Boring Road Chauraha, Patna. Best TallyPrime, GST &amp; Computer Course in Patna with 100% job placement support. Admission form open — Register for ₹499."
+        canonical="https://pranavone.in/"
+      />
       <div className="site-header" ref={siteHeaderRef}>
         <div className="top-bar">
           <div className="top-bar-marquee">
@@ -1352,6 +1370,27 @@ export default function App() {
           />
         </section>
 
+        <section className="section faq-section about-section" id="about" aria-labelledby="about-title">
+          <h2 id="about-title" className="faq-title">
+            <span className="faq-title-main">About Pranav One</span>
+            <span className="faq-title-sep"> — </span>
+            <span className="faq-title-sub">
+              #1 TallyPrime &amp; Computer Institute in Patna
+            </span>
+          </h2>
+          <div className="faq-list">
+            <article className="faq-item">
+              <p className="faq-answer">
+                <strong>Pranav One Institute</strong>, located at{' '}
+                <strong>206 Verma Center, Boring Road Chauraha, Patna – 800001</strong>,
+                provides job-ready training in <strong>TallyPrime, GST Billing, Accounting, MS Excel, and Computer Fundamentals</strong>.
+                Our 3-month practical program (available in both offline classroom and online modes) includes <strong>100% job placement support</strong> for roles such as Accountant, Tally Operator, Billing Executive, and Back Office Executive across Patna and Bihar.
+                You can reserve a seat with the <Link to="/register">Registration Form</Link> or complete your enrollment via the <Link to="/get-admission">Admission Form</Link>, or view the <a href="/course-brochure.html" target="_blank" rel="noopener noreferrer">Course Brochure (PDF)</a>.
+              </p>
+            </article>
+          </div>
+        </section>
+
         <section className="section faq-section" id="faq" aria-labelledby="faq-title">
           <h2 id="faq-title" className="faq-title">
             <span className="faq-title-main">FAQs — Tally</span>
@@ -1394,12 +1433,19 @@ export default function App() {
               <p className="footer-tagline">
                 Tally + Computer Course with 100% placement opportunities.
               </p>
+              <address className="footer-tagline" style={{ fontStyle: 'normal', marginTop: '6px' }}>
+                206 Verma Center, Boring Road Chauraha, Patna – 800001 · +91 9155560423 · support@gmail.com
+              </address>
             </div>
           </div>
 
           <div className="footer-bottom">
-            <nav className="footer-links" aria-label="Policies">
-              <Link to="/get-admission">Get Admission</Link>
+            <nav className="footer-links" aria-label="Site links and policies">
+              <Link to="/get-admission">Admission Form</Link>
+              <Link to="/register">Registration Form</Link>
+              <a href="/course-brochure.html" target="_blank" rel="noopener noreferrer">Course Pamphlet</a>
+              <a href="#about">About Us</a>
+              <a href="#faq">FAQs</a>
               <Link to="/refund-policy">Refund Policy</Link>
               <Link to="/refund-policy#job-assistance">100% Job Assistance</Link>
               <Link to="/terms">Terms &amp; Conditions</Link>

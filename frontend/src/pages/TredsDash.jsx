@@ -31,6 +31,7 @@ import {
   VisitorsSection,
 } from './tredsdash/sections.jsx'
 import { SalesSection } from './tredsdash/sales.jsx'
+import SEOHead from '../components/SEOHead.jsx'
 import './TredsDash.css'
 
 const NAV = [
@@ -140,6 +141,7 @@ export default function TredsDash() {
   if (!token) {
     return (
       <div className="td-shell td-shell--login">
+        <SEOHead title="Admin Sign In | Pranav One" noIndex />
         <form className="td-card td-login-card" onSubmit={handleLogin}>
           <img className="td-login-logo" src="/images/pranavone-logo-green.png" alt="Pranav One" />
           <h1>Admin sign in</h1>
@@ -188,6 +190,7 @@ export default function TredsDash() {
     <div
       className={`td-app ${navOpen ? 'td-app--nav-open' : ''} ${visibleSection.startsWith('sales-') ? 'td-app--collapsed' : ''}`}
     >
+      <SEOHead title="Dashboard | Pranav One" noIndex />
       <aside className="td-sidebar" aria-label="TredsDash navigation">
         <div className="td-sidebar-brand">
           <img src="/images/pranavone-logo-green.png" alt="Pranav One" />

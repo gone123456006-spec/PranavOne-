@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import SEOHead from '../components/SEOHead.jsx'
 import './TermsConditions.css'
 
 export default function TermsConditions() {
@@ -15,6 +16,11 @@ export default function TermsConditions() {
 
   return (
     <div className="terms-page">
+      <SEOHead
+        title="Terms & Conditions | Pranav One Institute Patna"
+        description="Terms and Conditions for Pranav One Institute TallyPrime & Computer Course in Patna."
+        canonical="https://pranavone.in/terms"
+      />
       <header className="terms-top">
         <button
           className="terms-close"
