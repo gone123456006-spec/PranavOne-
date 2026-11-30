@@ -1,10 +1,12 @@
 /**
  * Razorpay helpers for course admissions.
  * Admission fee is read dynamically from settingsStore so the admin can adjust it live.
+ * Registration fee is a fixed ₹499.
  */
 import crypto from 'node:crypto'
 import Razorpay from 'razorpay'
 import { formatRupeesLabel, getAppSettings } from './settingsStore.js'
+import { REGISTRATION_FEE_PAISE } from './db/admissionsStore.js'
 
 function httpError(status, message) {
   const error = new Error(message)
@@ -24,11 +26,12 @@ export function isRazorpayConfigured() {
   return Boolean(getRazorpayKeyId() && getRazorpayKeySecret())
 }
 
-/** Returns live admission pricing from settings (async). */
+/** Returns live admission & registration pricing from settings (async). */
 export async function getAdmissionPricing() {
   const settings = await getAppSettings()
   const feePaise = settings.admissionFeeRupees * 100
   const origPaise = settings.admissionOriginalFeeRupees * 100
+  const regFeePaise = settings.registrationFeeRupees * 100
   return {
     amountPaise: feePaise,
     originalAmountPaise: origPaise,
@@ -36,6 +39,9 @@ export async function getAdmissionPricing() {
     originalAmountRupees: settings.admissionOriginalFeeRupees,
     amountLabel: formatRupeesLabel(settings.admissionFeeRupees),
     originalAmountLabel: formatRupeesLabel(settings.admissionOriginalFeeRupees),
+    registrationFeeRupees: settings.registrationFeeRupees,
+    registrationFeePaise: regFeePaise,
+    registrationFeeLabel: formatRupeesLabel(settings.registrationFeeRupees),
     currency: 'INR',
     duration: '3 months',
     jobAssistance: '100% job assistance',
@@ -60,6 +66,19 @@ export async function createRazorpayOrder({ receipt, notes = {} }) {
   const pricing = await getAdmissionPricing()
   const order = await client.orders.create({
     amount: pricing.amountPaise,
+    currency: 'INR',
+    receipt: String(receipt).slice(0, 40),
+    notes,
+  })
+  return order
+}
+
+/** Creates a Razorpay order using the live registration fee from settings. */
+export async function createRazorpayRegistrationOrder({ receipt, notes = {} }) {
+  const client = getClient()
+  const pricing = await getAdmissionPricing()
+  const order = await client.orders.create({
+    amount: pricing.registrationFeePaise || REGISTRATION_FEE_PAISE,
     currency: 'INR',
     receipt: String(receipt).slice(0, 40),
     notes,

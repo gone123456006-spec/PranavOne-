@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { Info } from '@phosphor-icons/react'
 import { apiUrl } from '../lib/api.js'
 import AdmissionCongratulations from './AdmissionReceipt.jsx'
 
@@ -7,6 +8,35 @@ const COURSE_MODES = [
   { id: 'online', label: 'Online' },
   { id: 'offline', label: 'Offline' },
 ]
+
+/* Real Indian tricolour flag SVG */
+function IndianFlag({ width = 22, height = 15 }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 900 600"
+      width={width}
+      height={height}
+      style={{ display: 'block', borderRadius: 2, flexShrink: 0 }}
+      aria-label="India flag"
+      role="img"
+    >
+      <rect width="900" height="200" fill="#FF9933" />
+      <rect y="200" width="900" height="200" fill="#FFFFFF" />
+      <rect y="400" width="900" height="200" fill="#138808" />
+      <circle cx="450" cy="300" r="90" fill="none" stroke="#000080" strokeWidth="8" />
+      <circle cx="450" cy="300" r="12" fill="#000080" />
+      {Array.from({ length: 24 }, (_, i) => {
+        const angle = (i * 15 * Math.PI) / 180
+        const x1 = 450 + 12 * Math.sin(angle)
+        const y1 = 300 - 12 * Math.cos(angle)
+        const x2 = 450 + 90 * Math.sin(angle)
+        const y2 = 300 - 90 * Math.cos(angle)
+        return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#000080" strokeWidth="5" />
+      })}
+    </svg>
+  )
+}
 
 function CheckIcon({ className = 'pill-check' }) {
   return (
@@ -53,6 +83,7 @@ function loadRazorpayScript() {
 
 export default function AdmissionForm({ onClose, variant = 'modal' }) {
   const isPage = variant === 'page'
+  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
@@ -62,10 +93,12 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
   const [message, setMessage] = useState('')
   const [paid, setPaid] = useState(null)
   const [pricing, setPricing] = useState({
-    amountLabel: '₹8,000',
+    amountLabel: '₹5,000',
     originalAmountLabel: '₹12,000',
-    amountRupees: 8000,
+    amountRupees: 5000,
     originalAmountRupees: 12000,
+    registrationFeeLabel: '₹499',
+    registrationFeeRupees: 499,
   })
 
   useEffect(() => {
@@ -80,6 +113,8 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
             originalAmountLabel: data.originalAmountLabel || prev.originalAmountLabel,
             amountRupees: data.amountRupees || prev.amountRupees,
             originalAmountRupees: data.originalAmountRupees || prev.originalAmountRupees,
+            registrationFeeLabel: data.registrationFeeLabel || prev.registrationFeeLabel,
+            registrationFeeRupees: data.registrationFeeRupees || prev.registrationFeeRupees,
           }))
         }
       })
@@ -212,19 +247,34 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
     <div className="join-card">
       {status === 'success' && paid ? null : (
         <>
-          <h2 id="admission-form-title">Get Admission</h2>
+          <h2 id="admission-form-title">Course Admission</h2>
           <p className="join-sub">
-            Enter your name, mobile number, Gmail and course mode.
+            Enter your details to enroll. Full admission confirms your seat with immediate access to course materials and batch scheduling.
           </p>
+
+          <div className="adm-reg-note">
+            <Info size={16} weight="fill" className="adm-reg-note-icon" aria-hidden="true" />
+            <span>
+              Prefer to reserve your seat first?{' '}
+              <button
+                type="button"
+                className="adm-reg-note-link"
+                onClick={() => { onClose?.(); navigate('/register') }}
+              >
+                Register for {pricing.registrationFeeLabel}
+              </button>
+              {' '}— credited toward your total course fee at admission.
+            </span>
+          </div>
 
           <form className="join-form" onSubmit={handlePayNow} noValidate autoComplete="on">
             <label className="pill-field">
-              <span className="sr-only">Name</span>
+              <span className="sr-only">Full name</span>
               <input
                 type="text"
                 name="name"
                 autoComplete="name"
-                placeholder="Name"
+                placeholder="Full name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -239,7 +289,7 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
             <label className="pill-field pill-phone">
               <span className="phone-label">Mobile</span>
               <span className="phone-prefix" aria-hidden="true">
-                <span className="flag" />
+                <IndianFlag width={22} height={15} />
                 +91
               </span>
               <input
@@ -249,7 +299,7 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
                 inputMode="numeric"
                 pattern="[0-9]{10}"
                 maxLength={10}
-                placeholder="Mobile number"
+                placeholder="10-digit mobile number"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 required
@@ -262,12 +312,12 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
             </label>
 
             <label className="pill-field">
-              <span className="sr-only">Gmail Id</span>
+              <span className="sr-only">Email address</span>
               <input
                 type="email"
                 name="email"
                 autoComplete="email"
-                placeholder="Gmail Id"
+                placeholder="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -280,7 +330,7 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
             </label>
 
             <fieldset className="admission-mode admission-mode--join">
-              <legend>Course mode</legend>
+              <legend>Learning mode</legend>
               <div className="admission-mode-options">
                 {COURSE_MODES.map((mode) => (
                   <label
@@ -300,31 +350,26 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
               </div>
             </fieldset>
 
-            <section className="admission-course-card" aria-label="Course description and details">
-              <h3>About this course</h3>
+            <section className="admission-course-card" aria-label="Course details and curriculum">
+              <h3>Course details &amp; curriculum</h3>
               <p>
-                Build job-ready accounting and computer skills with a structured programme designed
-                for beginners and working professionals. Learn TallyPrime, GST workflows, and
-                essential office tools through practical, real-world examples — then get support as
-                you move into employment.
+                Build job-ready accounting and computer skills with a structured curriculum designed for beginners and working professionals. Learn TallyPrime, GST workflows, and essential office productivity tools with full placement assistance.
               </p>
               <ul>
                 <li>
-                  <strong>What you&apos;ll learn:</strong> TallyPrime &amp; GST, computer
-                  fundamentals, MS Word, Excel, PowerPoint, and day-to-day business accounting.
+                  <strong>Curriculum:</strong> TallyPrime, GST compliance, Microsoft Word, Excel, PowerPoint, and core accounting practices.
                 </li>
                 <li>
-                  <strong>How you&apos;ll learn:</strong> Live practical training with hands-on
-                  projects and doubt support.
+                  <strong>Training format:</strong> Live interactive practical training with real-world case studies and dedicated doubt clearing.
                 </li>
                 <li>
                   <strong>Duration:</strong> 3 months
                 </li>
                 <li>
-                  <strong>Career support:</strong> 100% job assistance
+                  <strong>Career assistance:</strong> 100% job placement support
                 </li>
                 <li className="admission-fee-row">
-                  <strong>Course fee:</strong>
+                  <strong>Course tuition:</strong>
                   <span className="admission-fee-original">{pricing.originalAmountLabel}</span>
                   <span className="admission-fee-offer">{pricing.amountLabel}</span>
                 </li>
@@ -343,7 +388,7 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
             ) : null}
 
             <button className="btn-trial" type="submit" disabled={status === 'loading'}>
-              {status === 'loading' ? 'Please wait…' : `Pay Now • ${pricing.amountLabel}`}
+              {status === 'loading' ? 'Processing…' : `Pay ${pricing.amountLabel} & Confirm Admission`}
             </button>
 
             <label className="consent consent--compact">

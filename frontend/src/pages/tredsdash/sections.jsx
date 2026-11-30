@@ -604,8 +604,9 @@ export function ReportsSection({ token, onAuthError }) {
 
 export function SettingsSection({ token, onAuthError }) {
   const [amountRupees, setAmountRupees] = useState('1')
-  const [admissionFeeRupees, setAdmissionFeeRupees] = useState('8000')
+  const [admissionFeeRupees, setAdmissionFeeRupees] = useState('5000')
   const [admissionOriginalFeeRupees, setAdmissionOriginalFeeRupees] = useState('12000')
+  const [registrationFeeRupees, setRegistrationFeeRupees] = useState('499')
   const [meta, setMeta] = useState(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -616,8 +617,9 @@ export function SettingsSection({ token, onAuthError }) {
       try {
         const res = await adminFetch('/api/admin/settings', { token })
         setAmountRupees(String(res.settings?.amountRupees ?? 1))
-        setAdmissionFeeRupees(String(res.settings?.admissionFeeRupees ?? 8000))
+        setAdmissionFeeRupees(String(res.settings?.admissionFeeRupees ?? 5000))
         setAdmissionOriginalFeeRupees(String(res.settings?.admissionOriginalFeeRupees ?? 12000))
+        setRegistrationFeeRupees(String(res.settings?.registrationFeeRupees ?? 499))
         setMeta(res.settings || null)
       } catch (err) {
         if (err.status === 401) onAuthError?.()
@@ -638,8 +640,17 @@ export function SettingsSection({ token, onAuthError }) {
           amountRupees: Number(amountRupees),
           admissionFeeRupees: Number(admissionFeeRupees),
           admissionOriginalFeeRupees: Number(admissionOriginalFeeRupees),
+          registrationFeeRupees: Number(registrationFeeRupees),
         },
       })
+      if (res.settings) {
+        setAmountRupees(String(res.settings.amountRupees ?? amountRupees))
+        setAdmissionFeeRupees(String(res.settings.admissionFeeRupees ?? admissionFeeRupees))
+        setAdmissionOriginalFeeRupees(
+          String(res.settings.admissionOriginalFeeRupees ?? admissionOriginalFeeRupees),
+        )
+        setRegistrationFeeRupees(String(res.settings.registrationFeeRupees ?? registrationFeeRupees))
+      }
       setMeta(res.settings)
       setMessage(res.message || 'Settings saved. Changes are now live.')
     } catch (err) {
@@ -711,6 +722,24 @@ export function SettingsSection({ token, onAuthError }) {
               required
             />
             <span style={{ fontSize: '0.78rem', color: '#666' }}>Displayed with strike-through</span>
+          </div>
+
+          <div>
+            <label className="td-label" htmlFor="td-reg-fee" style={{ fontWeight: 600 }}>
+              Registration Fee (₹) <span style={{ color: 'var(--td-accent, #1f7a4d)' }}>*Seat Booking</span>
+            </label>
+            <input
+              id="td-reg-fee"
+              className="td-input"
+              type="number"
+              min="1"
+              max="100000"
+              step="1"
+              value={registrationFeeRupees}
+              onChange={(e) => setRegistrationFeeRupees(e.target.value)}
+              required
+            />
+            <span style={{ fontSize: '0.78rem', color: '#666' }}>Charged on /register (down to ₹1)</span>
           </div>
         </div>
 

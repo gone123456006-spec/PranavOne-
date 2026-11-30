@@ -8,8 +8,11 @@ export const COURSE_MODES = ['online', 'offline']
 export const ADMISSION_STATUSES = ['created', 'paid', 'failed']
 
 /** Offer price charged via Razorpay. */
-export const ADMISSION_FEE_PAISE = 800_000 // ₹8,000
+export const ADMISSION_FEE_PAISE = 500_000 // ₹5,000
 export const ADMISSION_FEE_ORIGINAL_PAISE = 1_200_000 // ₹12,000 (display only)
+
+/** Fixed registration fee — ₹499 */
+export const REGISTRATION_FEE_PAISE = 49_900 // ₹499
 
 function httpError(status, message) {
   const error = new Error(message)
@@ -194,16 +197,20 @@ async function syncAdmissionToLead(admission) {
   }
 }
 
-export async function createAdmissionDraft(input) {
+export async function createAdmissionDraft(input, { amountPaise } = {}) {
   requireMongo()
   const fields = validateAdmissionInput(input)
   const admissionNumber = await generateAdmissionNumber()
   const now = new Date()
+  const resolvedAmountPaise =
+    Number.isFinite(Number(amountPaise)) && Number(amountPaise) >= 100
+      ? Math.round(Number(amountPaise))
+      : ADMISSION_FEE_PAISE
   const doc = {
     _id: randomUUID(),
     admissionNumber,
     ...fields,
-    amountPaise: ADMISSION_FEE_PAISE,
+    amountPaise: resolvedAmountPaise,
     status: 'created',
     razorpayOrderId: null,
     razorpayPaymentId: null,
@@ -350,5 +357,209 @@ export async function listAdmissionsAdmin({
       paidAmountPaise: paidAmount[0]?.total || 0,
       paidAmountLabel: formatRupeesFromPaise(paidAmount[0]?.total || 0),
     },
+  }
+}
+
+// ─── Registration (₹499 one-time fee) ───────────────────────────────────────
+
+export function mapRegistration(doc) {
+  if (!doc) return null
+  return {
+    id: doc._id,
+    registrationNumber: doc.registrationNumber || doc.admissionNumber || '',
+    name: doc.name,
+    email: doc.email,
+    phone: doc.phone,
+    courseMode: doc.courseMode,
+    courseModeLabel: doc.courseMode === 'offline' ? 'Offline' : 'Online',
+    amountPaise: doc.amountPaise,
+    amountLabel: formatRupeesFromPaise(doc.amountPaise),
+    status: doc.status,
+    razorpayOrderId: doc.razorpayOrderId || null,
+    razorpayPaymentId: doc.razorpayPaymentId || null,
+    paidAt: doc.paidAt ? new Date(doc.paidAt).toISOString() : null,
+    createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
+  }
+}
+
+export async function generateRegistrationNumber() {
+  const year = new Date().getFullYear()
+  try {
+    const counter = await col('counters').findOneAndUpdate(
+      { _id: `registrations_${year}` },
+      { $inc: { seq: 1 } },
+      { upsert: true, returnDocument: 'after' },
+    )
+    const seq = counter?.seq || counter?.value?.seq || 1
+    return `REG-${year}-${String(seq).padStart(4, '0')}`
+  } catch (_err) {
+    const count = await col('registrations').countDocuments({}).catch(() => 0)
+    return `REG-${year}-${String(count + 1).padStart(4, '0')}`
+  }
+}
+
+export async function createRegistrationDraft(input, { amountPaise } = {}) {
+  requireMongo()
+  const fields = validateAdmissionInput(input)
+  const registrationNumber = await generateRegistrationNumber()
+  const now = new Date()
+  const resolvedAmountPaise =
+    Number.isFinite(Number(amountPaise)) && Number(amountPaise) >= 100
+      ? Math.round(Number(amountPaise))
+      : REGISTRATION_FEE_PAISE
+  const doc = {
+    _id: randomUUID(),
+    registrationNumber,
+    ...fields,
+    amountPaise: resolvedAmountPaise,
+    status: 'created',
+    type: 'registration',
+    razorpayOrderId: null,
+    razorpayPaymentId: null,
+    razorpaySignature: null,
+    paidAt: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+  await col('registrations').insertOne(doc)
+  return mapRegistration(doc)
+}
+
+export async function attachRazorpayOrderToRegistration(registrationId, orderId) {
+  requireMongo()
+  const doc = await col('registrations').findOneAndUpdate(
+    { _id: String(registrationId), status: 'created' },
+    { $set: { razorpayOrderId: String(orderId), updatedAt: new Date() } },
+    { returnDocument: 'after' },
+  )
+  if (!doc?._id) throw httpError(404, 'Registration not found.')
+  return mapRegistration(doc)
+}
+
+export async function getRegistrationByOrderId(orderId) {
+  requireMongo()
+  return col('registrations').findOne({ razorpayOrderId: String(orderId) })
+}
+
+export async function getRegistrationById(id) {
+  requireMongo()
+  const doc = await col('registrations').findOne({ _id: String(id) })
+  return mapRegistration(doc)
+}
+
+export async function markRegistrationPaid({ orderId, paymentId, signature }) {
+  requireMongo()
+  const now = new Date()
+  const existing = await col('registrations').findOne({ razorpayOrderId: String(orderId) })
+  const registrationNumber = existing?.registrationNumber || (await generateRegistrationNumber())
+
+  const doc = await col('registrations').findOneAndUpdate(
+    { razorpayOrderId: String(orderId) },
+    {
+      $set: {
+        registrationNumber,
+        status: 'paid',
+        razorpayPaymentId: String(paymentId),
+        razorpaySignature: String(signature),
+        paidAt: now,
+        updatedAt: now,
+      },
+    },
+    { returnDocument: 'after' },
+  )
+  if (!doc?._id) throw httpError(404, 'Registration order not found.')
+
+  // Sync to leads
+  try {
+    const phone = normalizePhone(doc.phone)
+    if (phone && isMongoEnabled()) {
+      const amount = Math.round((doc.amountPaise || REGISTRATION_FEE_PAISE) / 100)
+      const modeLabel = doc.courseMode === 'offline' ? 'Offline' : 'Online'
+      const reg = doc.registrationNumber || registrationNumber
+      const paymentEntry = {
+        id: randomUUID(), amount, mode: 'upi',
+        reference: doc.razorpayPaymentId || doc.razorpayOrderId || null,
+        note: `Online Registration ${reg} (${modeLabel})`,
+        paidAt: now, createdAt: now,
+      }
+      const existingLead = await col('leads').findOne({ phone })
+      if (existingLead) {
+        await col('leads').updateOne({ phone }, {
+          $set: { updatedAt: now },
+          $push: {
+            payments: paymentEntry,
+            history: {
+              id: randomUUID(), type: 'registration',
+              note: `Registration confirmed · No: ${reg} (${modeLabel}) · ₹${amount} via Razorpay`,
+              at: now,
+            },
+          },
+        })
+      } else {
+        await col('leads').insertOne({
+          _id: randomUUID(), name: doc.name || 'Registered Student', phone,
+          email: doc.email || null, batch: null, location: null,
+          source: 'website', status: 'registered', attempts: 0,
+          lastOutcome: 'connected', lastNote: `Registered online: ${reg}`,
+          lastCalledAt: now, reminderAt: null, convertedAt: null,
+          feeTotal: amount, paidTotal: amount, payments: [paymentEntry],
+          history: [{
+            id: randomUUID(), type: 'registration',
+            note: `Registration confirmed · No: ${reg} (${modeLabel}) · ₹${amount} via Razorpay`,
+            at: now,
+          }],
+          createdAt: now, updatedAt: now,
+        })
+      }
+    }
+  } catch (err) {
+    console.error('syncRegistrationToLead error:', err)
+  }
+
+  return mapRegistration(doc)
+}
+
+export async function markRegistrationFailed(orderId) {
+  requireMongo()
+  const doc = await col('registrations').findOneAndUpdate(
+    { razorpayOrderId: String(orderId), status: { $ne: 'paid' } },
+    { $set: { status: 'failed', updatedAt: new Date() } },
+    { returnDocument: 'after' },
+  )
+  return mapRegistration(doc)
+}
+
+export async function listRegistrationsAdmin({ q = '', status = 'all', page = 1, pageSize = 20 } = {}) {
+  requireMongo()
+  const filter = {}
+  const query = String(q || '').trim()
+  if (query) {
+    const safe = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    filter.$or = [
+      { registrationNumber: { $regex: safe, $options: 'i' } },
+      { name: { $regex: safe, $options: 'i' } },
+      { email: { $regex: safe, $options: 'i' } },
+      { phone: { $regex: safe, $options: 'i' } },
+      { razorpayPaymentId: { $regex: safe, $options: 'i' } },
+    ]
+  }
+  if (status && status !== 'all' && ADMISSION_STATUSES.includes(status)) filter.status = status
+
+  const size = Math.min(Math.max(Number(pageSize) || 20, 1), 100)
+  const current = Math.max(Number(page) || 1, 1)
+  const skip = (current - 1) * size
+
+  const [total, rows, paidCount] = await Promise.all([
+    col('registrations').countDocuments(filter),
+    col('registrations').find(filter).sort({ createdAt: -1 }).skip(skip).limit(size).toArray(),
+    col('registrations').countDocuments({ status: 'paid' }),
+  ])
+
+  return {
+    registrations: rows.map(mapRegistration),
+    page: current, pageSize: size,
+    totalPages: Math.max(1, Math.ceil(total / size)),
+    total,
+    stats: { paidCount },
   }
 }

@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pranav One Institute — Course Brochure</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: #e5e2d9;
+    color: #1c2420;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    line-height: 1.45;
+  }
+
+  .page {
+    width: 210mm;
+    height: 297mm;
+    margin: 0 auto;
+    background: #ffffff;
+    padding: 10mm;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Classic inner print frame */
+  .frame {
+    flex: 1;
+    border: 1.5px solid #145333;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Top Masthead ── */
+  .masthead {
+    background: #145333;
+    color: #ffffff;
+    padding: 18px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 4px solid #d97706;
+  }
+
+  .inst-name {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .inst-sub {
+    font-size: 11px;
+    color: #d1fae5;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .masthead-right {
+    text-align: right;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #ffffff;
+  }
+
+  .masthead-right strong {
+    color: #fde68a;
+    font-weight: 700;
+  }
+
+  /* ── Title Band ── */
+  .title-band {
+    background: #fef7e3;
+    padding: 20px 24px 18px;
+    border-bottom: 1px solid #e5d8b2;
+  }
+
+  .doc-tag {
+    display: inline-block;
+    background: #145333;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 3px 9px;
+    border-radius: 2px;
+    margin-bottom: 8px;
+  }
+
+  .course-title {
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: #111827;
+    margin-bottom: 6px;
+  }
+
+  .course-summary {
+    font-size: 12.5px;
+    color: #374151;
+    max-width: 540px;
+    line-height: 1.55;
+  }
+
+  /* ── 4-Column Overview Strip ── */
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: #ffffff;
+    border-bottom: 1px solid #d1d5db;
+  }
+
+  .fact {
+    padding: 11px 14px;
+    border-right: 1px solid #e5e7eb;
+  }
+
+  .fact:last-child {
+    border-right: none;
+  }
+
+  .fact-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #6b7280;
+    margin-bottom: 2px;
+  }
+
+  .fact-value {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #145333;
+  }
+
+  /* ── Content Area ── */
+  .content {
+    flex: 1;
+    padding: 18px 24px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .section-bar {
+    background: #f3f7f4;
+    border-left: 4px solid #145333;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #145333;
+    margin-bottom: 10px;
+  }
+
+  /* ── Curriculum 2-Column ── */
+  .curriculum {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+    row-gap: 2px;
+  }
+
+  .module {
+    padding: 8px 0;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .module-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+
+  .module-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #145333;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .module-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #111827;
+  }
+
+  .module-desc {
+    font-size: 11.5px;
+    color: #4b5563;
+    line-height: 1.45;
+    padding-left: 28px;
+  }
+
+  /* ── Lower Split: Outcomes + Fee Box ── */
+  .lower-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .outcomes {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .outcomes li {
+    font-size: 12px;
+    color: #374151;
+    line-height: 1.45;
+    padding-left: 16px;
+    position: relative;
+  }
+
+  .outcomes li::before {
+    content: '✓';
+    position: absolute;
+    left: 0;
+    color: #145333;
+    font-weight: 800;
+  }
+
+  /* Fee Box */
+  .fee-box {
+    border: 1.5px solid #145333;
+    background: #fef7e3;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .fee-box-head {
+    background: #145333;
+    color: #ffffff;
+    padding: 7px 14px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .fee-box-body {
+    padding: 12px 14px;
+  }
+
+  .fee-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-bottom: 9px;
+    margin-bottom: 9px;
+    border-bottom: 1px dashed #d4c59a;
+  }
+
+  .fee-row:last-child {
+    padding-bottom: 0;
+    margin-bottom: 0;
+    border-bottom: none;
+  }
+
+  .fee-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #374151;
+  }
+
+  .fee-sub {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: #6b7280;
+  }
+
+  .fee-strike {
+    font-size: 12px;
+    color: #6b7280;
+    text-decoration: line-through;
+    margin-right: 6px;
+  }
+
+  .fee-val {
+    font-size: 19px;
+    font-weight: 800;
+    color: #111827;
+  }
+
+  .fee-reg {
+    font-size: 19px;
+    font-weight: 800;
+    color: #b45309;
+  }
+
+  /* ── 3D Illustration & Tagline Showcase ── */
+  .visual-showcase {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 18px;
+    align-items: center;
+    padding: 10px 14px;
+    border-top: 1px dashed #d1d5db;
+    background: #ffffff;
+  }
+
+  .visual-img {
+    width: 100%;
+    max-height: 155px;
+    object-fit: contain;
+    display: block;
+    mix-blend-mode: multiply;
+  }
+
+  .tagline-3d-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 6px;
+  }
+
+  .tagline-kicker {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: #b45309;
+  }
+
+  .tagline-3d {
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    color: #145333;
+    text-shadow:
+      1px 1px 0 #d97706,
+      2px 2px 0 #b7e4c7,
+      3px 3px 0 rgba(20, 83, 51, 0.22);
+  }
+
+  .tagline-sub {
+    font-size: 11.5px;
+    color: #4b5563;
+    line-height: 1.45;
+  }
+
+  /* ── Address & Contact Footer ── */
+  .footer {
+    margin-top: auto;
+    background: #145333;
+    color: #ffffff;
+    padding: 13px 24px;
+    border-top: 3px solid #d97706;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .footer-addr {
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+
+  .footer-addr strong {
+    color: #fde68a;
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    display: block;
+    margin-bottom: 1px;
+  }
+
+  .footer-contact {
+    text-align: right;
+    font-size: 11.5px;
+    line-height: 1.5;
+    flex-shrink: 0;
+  }
+
+  /* ── Screen Print Bar ── */
+  @media screen {
+    body {
+      padding: 20px 16px 36px;
+    }
+    .page {
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+    }
+    .print-bar {
+      width: 210mm;
+      margin: 0 auto 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .print-hint {
+      font-size: 12.5px;
+      color: #4b5563;
+    }
+    .print-btn {
+      padding: 8px 16px;
+      background: #145333;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .print-btn:hover {
+      background: #1f7a4d;
+    }
+  }
+
+  @media print {
+    body {
+      background: #ffffff;
+      padding: 0;
+    }
+    .page {
+      box-shadow: none;
+    }
+    .no-print {
+      display: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="print-bar no-print">
+  <span class="print-hint">Course Brochure — A4 Print / PDF</span>
+  <button class="print-btn" onclick="window.print()">Download / Print PDF</button>
+</div>
+
+<div class="page">
+  <div class="frame">
+
+    <header class="masthead">
+      <div>
+        <div class="inst-name">Pranav One Institute</div>
+        <div class="inst-sub">Accounting &amp; Computer Training</div>
+      </div>
+      <div class="masthead-right">
+        <div><strong>Admissions Open</strong></div>
+        <div>+91 9155560423</div>
+      </div>
+    </header>
+
+    <section class="title-band">
+      <div class="doc-tag">Course Brochure</div>
+      <h1 class="course-title">TallyPrime &amp; Computer Course</h1>
+      <p class="course-summary">
+        A structured, practical training programme covering business accounting, GST compliance, and essential office productivity software with placement assistance.
+      </p>
+    </section>
+
+    <section class="facts" aria-label="Course Overview">
+      <div class="fact">
+        <div class="fact-label">Duration</div>
+        <div class="fact-value">3 Months</div>
+      </div>
+      <div class="fact">
+        <div class="fact-label">Learning Mode</div>
+        <div class="fact-value">Online / Offline</div>
+      </div>
+      <div class="fact">
+        <div class="fact-label">Certification</div>
+        <div class="fact-value">Included</div>
+      </div>
+      <div class="fact">
+        <div class="fact-label">Placement</div>
+        <div class="fact-value">100% Assistance</div>
+      </div>
+    </section>
+
+    <main class="content">
+      <section>
+        <div class="section-bar">Course Curriculum</div>
+        <div class="curriculum">
+          <div class="module">
+            <div class="module-head">
+              <span class="module-num">1</span>
+              <span class="module-name">TallyPrime &amp; GST</span>
+            </div>
+            <p class="module-desc">Company creation, ledgers, vouchers, inventory, GST returns, e-invoicing, and TDS workflows.</p>
+          </div>
+
+          <div class="module">
+            <div class="module-head">
+              <span class="module-num">2</span>
+              <span class="module-name">Computer Fundamentals</span>
+            </div>
+            <p class="module-desc">Operating system basics, file management, internet tools, and workplace email communication.</p>
+          </div>
+
+          <div class="module">
+            <div class="module-head">
+              <span class="module-num">3</span>
+              <span class="module-name">Microsoft Word</span>
+            </div>
+            <p class="module-desc">Document formatting, business letters, tables, templates, and mail merge.</p>
+          </div>
+
+          <div class="module">
+            <div class="module-head">
+              <span class="module-num">4</span>
+              <span class="module-name">Microsoft Excel</span>
+            </div>
+            <p class="module-desc">Formulas (VLOOKUP, IF, SUMIF), pivot tables, charts, and MIS reporting.</p>
+          </div>
+
+          <div class="module">
+            <div class="module-head">
+              <span class="module-num">5</span>
+              <span class="module-name">Microsoft PowerPoint</span>
+            </div>
+            <p class="module-desc">Slide design, visual structuring, and professional business presentations.</p>
+          </div>
+
+          <div class="module">
+            <div class="module-head">
+              <span class="module-num">6</span>
+              <span class="module-name">Business Accounting</span>
+            </div>
+            <p class="module-desc">Day-to-day bookkeeping, bank reconciliation, payroll basics, and financial statements.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="lower-grid">
+        <div>
+          <div class="section-bar">What You Will Learn</div>
+          <ul class="outcomes">
+            <li>Manage company accounts end-to-end in TallyPrime</li>
+            <li>File GST returns and handle billing independently</li>
+            <li>Prepare Excel MIS reports for management</li>
+            <li>Handle payroll, TDS workings, and bank reconciliation</li>
+            <li>Create formatted Word documents and PowerPoint decks</li>
+            <li>Prepare for interviews with 100% placement support</li>
+          </ul>
+        </div>
+
+        <div class="fee-box">
+          <div class="fee-box-head">Fee Structure</div>
+          <div class="fee-box-body">
+            <div class="fee-row">
+              <div class="fee-label">
+                Total Course Fee
+                <span class="fee-sub">3-month course &amp; certificate</span>
+              </div>
+              <div>
+                <span class="fee-strike">₹12,000</span>
+                <span class="fee-val">₹5,000</span>
+              </div>
+            </div>
+            <div class="fee-row">
+              <div class="fee-label">
+                Seat Registration
+                <span class="fee-sub">Adjusted in course fee</span>
+              </div>
+              <div class="fee-reg">₹499</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="visual-showcase" aria-label="Course Highlights Visual">
+        <img
+          src="/images/brochure-3d-illustration.jpg"
+          alt="3D illustration of computer, TallyPrime &amp; GST, calculator, and ledger books"
+          class="visual-img"
+        />
+        <div class="tagline-3d-wrap">
+          <span class="tagline-kicker">Skill Up for Real Jobs</span>
+          <div class="tagline-3d">Learn Practical.<br />Work Confidently.</div>
+          <p class="tagline-sub">
+            Master TallyPrime, GST, Excel &amp; office tools with hands-on training and 100% placement support.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-addr">
+        <strong>Institute Address</strong>
+        206 Verma Center, Boring Road Chauraha, Patna
+      </div>
+      <div class="footer-contact">
+        <div>+91 9155560423</div>
+        <div>support@gmail.com</div>
+      </div>
+    </footer>
+
+  </div>
+</div>
+
+</body>
+</html>

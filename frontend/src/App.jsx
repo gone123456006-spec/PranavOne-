@@ -403,8 +403,24 @@ export default function App() {
   const [joinStep, setJoinStep] = useState('details')
   const [showProfileMenu, setShowProfileMenu] = useState(false)
   const [showAllFaqs, setShowAllFaqs] = useState(false)
+  const [regFeeLabel, setRegFeeLabel] = useState('₹499')
   const siteHeaderRef = useRef(null)
   const [profileMenuTop, setProfileMenuTop] = useState(118)
+
+  useEffect(() => {
+    let active = true
+    fetch(apiUrl('/api/admissions/pricing'))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.registrationFeeLabel) {
+          setRegFeeLabel(data.registrationFeeLabel)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function refreshSubscription() {
     try {
@@ -818,6 +834,13 @@ export default function App() {
           </a>
 
           <div className="nav-actions">
+            <button
+              className="nav-register"
+              type="button"
+              onClick={() => navigate('/register')}
+            >
+              Register {regFeeLabel}
+            </button>
             <button
               className="nav-admission"
               type="button"

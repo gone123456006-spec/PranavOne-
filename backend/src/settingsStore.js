@@ -9,6 +9,7 @@ const KEYS = {
   workshopAmountPaise: 'workshop_amount_paise',
   admissionFeeRupees: 'admission_fee_rupees',
   admissionOriginalFeeRupees: 'admission_original_fee_rupees',
+  registrationFeeRupees: 'registration_fee_rupees',
 }
 
 let memoryCache = null
@@ -17,13 +18,15 @@ const CACHE_MS = 2_000
 
 function envDefaults() {
   const paise = Number(process.env.WORKSHOP_AMOUNT_PAISE || 100)
-  const admFee = Number(process.env.ADMISSION_FEE_RUPEES || 8000)
+  const admFee = Number(process.env.ADMISSION_FEE_RUPEES || 5000)
   const admOrigFee = Number(process.env.ADMISSION_ORIGINAL_FEE_RUPEES || 12000)
+  const regFee = Number(process.env.REGISTRATION_FEE_RUPEES || 499)
   return {
     workshopAmountPaise: Number.isFinite(paise) && paise > 0 ? Math.round(paise) : 100,
-    admissionFeeRupees: Number.isFinite(admFee) && admFee > 0 ? Math.round(admFee) : 8000,
+    admissionFeeRupees: Number.isFinite(admFee) && admFee > 0 ? Math.round(admFee) : 5000,
     admissionOriginalFeeRupees:
       Number.isFinite(admOrigFee) && admOrigFee > 0 ? Math.round(admOrigFee) : 12000,
+    registrationFeeRupees: Number.isFinite(regFee) && regFee > 0 ? Math.round(regFee) : 499,
     updatedAt: null,
     source: 'env',
   }
@@ -52,10 +55,11 @@ function invalidateCache() {
 }
 
 async function readMongoSettings() {
-  const [amountRow, admFeeRow, admOrigFeeRow] = await Promise.all([
+  const [amountRow, admFeeRow, admOrigFeeRow, regFeeRow] = await Promise.all([
     col('settings').findOne({ key: KEYS.workshopAmountPaise }),
     col('settings').findOne({ key: KEYS.admissionFeeRupees }),
     col('settings').findOne({ key: KEYS.admissionOriginalFeeRupees }),
+    col('settings').findOne({ key: KEYS.registrationFeeRupees }),
   ])
 
   const defaults = envDefaults()
@@ -63,8 +67,9 @@ async function readMongoSettings() {
   const workshopAmount = Number(amountRow?.value)
   const admFee = Number(admFeeRow?.value)
   const admOrigFee = Number(admOrigFeeRow?.value)
+  const regFee = Number(regFeeRow?.value)
 
-  if (!amountRow && !admFeeRow) return null
+  if (!amountRow && !admFeeRow && !admOrigFeeRow && !regFeeRow) return null
 
   return {
     workshopAmountPaise:
@@ -79,7 +84,11 @@ async function readMongoSettings() {
       admOrigFeeRow && Number.isFinite(admOrigFee) && admOrigFee > 0
         ? Math.round(admOrigFee)
         : defaults.admissionOriginalFeeRupees,
-    updatedAt: admFeeRow?.updatedAt || amountRow?.updatedAt || null,
+    registrationFeeRupees:
+      regFeeRow && Number.isFinite(regFee) && regFee > 0
+        ? Math.round(regFee)
+        : defaults.registrationFeeRupees,
+    updatedAt: regFeeRow?.updatedAt || admFeeRow?.updatedAt || amountRow?.updatedAt || null,
     source: 'mongodb',
   }
 }
@@ -157,6 +166,16 @@ export async function updateAppSettings(input = {}) {
     next.admissionOriginalFeeRupees = Math.round(rupees)
   }
 
+  if (Object.prototype.hasOwnProperty.call(input, 'registrationFeeRupees')) {
+    const rupees = Number(input.registrationFeeRupees)
+    if (!Number.isFinite(rupees) || rupees < 1 || rupees > 100_000) {
+      const error = new Error('Registration fee must be between ₹1 and ₹1,00,000.')
+      error.status = 400
+      throw error
+    }
+    next.registrationFeeRupees = Math.round(rupees)
+  }
+
   const now = new Date()
 
   await Promise.all([
@@ -184,6 +203,14 @@ export async function updateAppSettings(input = {}) {
       },
       { upsert: true },
     ),
+    col('settings').updateOne(
+      { key: KEYS.registrationFeeRupees },
+      {
+        $set: { value: String(next.registrationFeeRupees), updatedAt: now },
+        $setOnInsert: { key: KEYS.registrationFeeRupees },
+      },
+      { upsert: true },
+    ),
   ])
 
   invalidateCache()
@@ -199,6 +226,9 @@ export function toPublicSettings(settings) {
     admissionFeeLabel: formatRupeesLabel(settings.admissionFeeRupees),
     admissionOriginalFeeRupees: settings.admissionOriginalFeeRupees,
     admissionOriginalFeeLabel: formatRupeesLabel(settings.admissionOriginalFeeRupees),
+    registrationFeeRupees: settings.registrationFeeRupees,
+    registrationFeePaise: settings.registrationFeeRupees * 100,
+    registrationFeeLabel: formatRupeesLabel(settings.registrationFeeRupees),
     updatedAt: settings.updatedAt,
   }
 }

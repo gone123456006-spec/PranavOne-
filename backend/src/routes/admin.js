@@ -299,8 +299,10 @@ adminRouter.get('/settings', requireAdmin, async (_req, res, next) => {
         amountLabel: formatAmountLabel(settings.workshopAmountPaise),
         admissionFeeRupees: settings.admissionFeeRupees,
         admissionOriginalFeeRupees: settings.admissionOriginalFeeRupees,
+        registrationFeeRupees: settings.registrationFeeRupees,
         admissionFeeLabel: formatRupeesLabel(settings.admissionFeeRupees),
         admissionOriginalFeeLabel: formatRupeesLabel(settings.admissionOriginalFeeRupees),
+        registrationFeeLabel: formatRupeesLabel(settings.registrationFeeRupees),
         updatedAt: settings.updatedAt,
         source: settings.source,
       },
@@ -328,6 +330,9 @@ adminRouter.put('/settings', requireAdmin, async (req, res, next) => {
     if (Object.prototype.hasOwnProperty.call(body, 'admissionOriginalFeeRupees')) {
       patch.admissionOriginalFeeRupees = body.admissionOriginalFeeRupees
     }
+    if (Object.prototype.hasOwnProperty.call(body, 'registrationFeeRupees')) {
+      patch.registrationFeeRupees = body.registrationFeeRupees
+    }
 
     if (!Object.keys(patch).length) {
       return res.status(400).json({ message: 'No settings to update.' })
@@ -343,8 +348,10 @@ adminRouter.put('/settings', requireAdmin, async (req, res, next) => {
         amountLabel: formatAmountLabel(settings.workshopAmountPaise),
         admissionFeeRupees: settings.admissionFeeRupees,
         admissionOriginalFeeRupees: settings.admissionOriginalFeeRupees,
+        registrationFeeRupees: settings.registrationFeeRupees,
         admissionFeeLabel: formatRupeesLabel(settings.admissionFeeRupees),
         admissionOriginalFeeLabel: formatRupeesLabel(settings.admissionOriginalFeeRupees),
+        registrationFeeLabel: formatRupeesLabel(settings.registrationFeeRupees),
         updatedAt: settings.updatedAt,
         source: settings.source,
       },
