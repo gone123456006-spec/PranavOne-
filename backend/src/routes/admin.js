@@ -18,7 +18,10 @@ import {
   listVisitorsAdmin,
   refreshAnalyticsAggregates,
 } from '../db/analyticsStore.js'
-import { listAdmissionsAdmin } from '../db/admissionsStore.js'
+import {
+  listAdmissionsAdmin,
+  listRegistrationsAdmin,
+} from '../db/admissionsStore.js'
 import {
   addLeadPayment,
   createLead,
@@ -368,6 +371,20 @@ adminRouter.get('/admissions', requireAdmin, async (req, res, next) => {
       q: req.query.q,
       status: req.query.status || 'all',
       courseMode: req.query.courseMode || '',
+      page: req.query.page,
+      pageSize: req.query.pageSize,
+    })
+    res.json({ dashboard: getAdminDashboardName(), ...data })
+  } catch (error) {
+    next(error)
+  }
+})
+
+adminRouter.get('/registrations', requireAdmin, async (req, res, next) => {
+  try {
+    const data = await listRegistrationsAdmin({
+      q: req.query.q,
+      status: req.query.status || 'all',
       page: req.query.page,
       pageSize: req.query.pageSize,
     })
