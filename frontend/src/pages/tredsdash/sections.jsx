@@ -813,6 +813,16 @@ const ADMISSION_STATUS_LABELS = {
   failed: 'Failed',
 }
 
+function escapeReceiptHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character])
+}
+
 export function AdmissionsSection({ token, onAuthError }) {
   const [data, setData] = useState({
     admissions: [],
@@ -1304,6 +1314,505 @@ export function AdmissionsSection({ token, onAuthError }) {
                 type="button"
                 className="td-btn td-btn--primary"
                 onClick={() => setSelectedAdmission(null)}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function RegistrationsSection({ token, onAuthError }) {
+  const [data, setData] = useState({
+    registrations: [],
+    page: 1,
+    totalPages: 1,
+    total: 0,
+    stats: { paidCount: 0 },
+  })
+  const [q, setQ] = useState('')
+  const [status, setStatus] = useState('all')
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [copiedKey, setCopiedKey] = useState('')
+  const [selectedRegistration, setSelectedRegistration] = useState(null)
+  const [receiptError, setReceiptError] = useState('')
+
+  function copyText(key, text) {
+    if (!text) return
+    void navigator.clipboard?.writeText(text)
+    setCopiedKey(key)
+    setTimeout(() => setCopiedKey(''), 2000)
+  }
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams({
+        q,
+        status,
+        page: String(page),
+        pageSize: '20',
+      })
+      const res = await adminFetch(`/api/admin/registrations?${params}`, { token })
+      setData(res)
+      setError('')
+    } catch (err) {
+      if (err.status === 401) onAuthError?.()
+      else setError(err.message || 'Failed to load registrations')
+    } finally {
+      setLoading(false)
+    }
+  }, [token, q, status, page, onAuthError])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  function exportRegistrationsCsv() {
+    const rows = data.registrations || []
+    if (!rows.length) return
+    const columns = [
+      { label: 'Registration Number', value: (row) => row.registrationNumber || '' },
+      { label: 'Candidate Name', value: (row) => row.name || '' },
+      { label: 'Mobile Number', value: (row) => row.phone || '' },
+      { label: 'Email', value: (row) => row.email || '' },
+      { label: 'Course Mode', value: (row) => row.courseModeLabel || row.courseMode || '' },
+      { label: 'Fee Amount', value: (row) => row.amountLabel || '' },
+      { label: 'Status', value: (row) => ADMISSION_STATUS_LABELS[row.status] || row.status || '' },
+      { label: 'Razorpay Payment ID', value: (row) => row.razorpayPaymentId || '' },
+      { label: 'Razorpay Order ID', value: (row) => row.razorpayOrderId || '' },
+      { label: 'Paid At', value: (row) => (row.paidAt ? formatDate(row.paidAt) : '') },
+      { label: 'Submitted At', value: (row) => formatDate(row.createdAt) },
+    ]
+    downloadCsv(
+      `registrations_${new Date().toISOString().slice(0, 10)}.csv`,
+      columns,
+      rows,
+    )
+  }
+
+  function downloadReceipt(registration) {
+    if (registration.status !== 'paid') return
+
+    const fields = [
+      ['Registration Number', registration.registrationNumber || '—'],
+      ['Candidate Name', registration.name || '—'],
+      ['Mobile Number', registration.phone ? `+91 ${registration.phone}` : '—'],
+      ['Email', registration.email || '—'],
+      ['Course', 'TallyPrime & Computer Course'],
+      ['Learning Mode', registration.courseModeLabel || registration.courseMode || '—'],
+      ['Amount Paid', registration.amountLabel || '—'],
+      ['Payment Status', 'Paid'],
+      ['Payment Gateway', 'Razorpay'],
+      ['Razorpay Payment ID', registration.razorpayPaymentId || '—'],
+      ['Razorpay Order ID', registration.razorpayOrderId || '—'],
+      ['Paid At', registration.paidAt ? formatDate(registration.paidAt) : '—'],
+      ['Registration Submitted', formatDate(registration.createdAt)],
+    ]
+    const receiptNumber = escapeReceiptHtml(registration.registrationNumber || registration.id)
+    const receiptRows = fields.map(([label, value]) => `
+      <tr>
+        <th>${escapeReceiptHtml(label)}</th>
+        <td>${escapeReceiptHtml(value)}</td>
+      </tr>
+    `).join('')
+    const printWindow = window.open('', '_blank', 'width=800,height=1000')
+
+    if (!printWindow) {
+      setReceiptError('Allow pop-ups to open and download the receipt.')
+      return
+    }
+    setReceiptError('')
+
+    printWindow.document.write(`<!doctype html>
+      <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Registration Receipt - ${receiptNumber}</title>
+          <style>
+            * { box-sizing: border-box; }
+            body { margin: 0; padding: 32px; color: #17211b; font: 14px Arial, sans-serif; }
+            main { max-width: 720px; margin: 0 auto; }
+            header { padding-bottom: 18px; border-bottom: 3px solid #1f7a4d; }
+            h1 { margin: 0; color: #1f7a4d; font-size: 24px; }
+            header p { margin: 6px 0 0; color: #5b665f; }
+            .receipt-number { margin: 22px 0; padding: 16px; border-radius: 10px; background: #ecfdf3; color: #14532d; }
+            .receipt-number span { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+            .receipt-number strong { font: 800 22px ui-monospace, monospace; overflow-wrap: anywhere; }
+            .paid { float: right; color: #15803d; font-size: 13px; font-weight: 700; }
+            table { width: 100%; border-collapse: collapse; }
+            th, td { padding: 11px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+            th { width: 38%; color: #59645d; font-weight: 600; }
+            footer { margin-top: 24px; padding-top: 14px; border-top: 1px dashed #9ca3af; color: #59645d; font-size: 12px; }
+            @media print { body { padding: 0; } }
+          </style>
+        </head>
+        <body>
+          <main>
+            <header><h1>Pranav One</h1><p>Official Registration Payment Receipt</p></header>
+            <div class="receipt-number">
+              <span>Registration Number <b class="paid">PAID</b></span>
+              <strong>${receiptNumber}</strong>
+            </div>
+            <table><tbody>${receiptRows}</tbody></table>
+            <footer>Keep this receipt for your records. This receipt confirms the registration fee payment.</footer>
+          </main>
+        </body>
+      </html>`)
+    printWindow.document.close()
+    printWindow.setTimeout(() => {
+      if (printWindow.closed) return
+      printWindow.focus()
+      printWindow.print()
+    }, 500)
+  }
+
+  return (
+    <div className="td-section">
+      <div className="td-section-head">
+        <div>
+          <h2>₹499 Registrations</h2>
+          <p className="td-muted">
+            Seat reservation payments · {data.stats?.paidCount || 0} paid
+          </p>
+        </div>
+        <div className="td-quick-links">
+          <button
+            type="button"
+            className="td-btn td-btn--ghost"
+            onClick={exportRegistrationsCsv}
+            disabled={!(data.registrations || []).length}
+            title="Download registrations CSV"
+          >
+            <FileArrowDown size={16} /> Export CSV
+          </button>
+          <button type="button" className="td-btn td-btn--ghost" onClick={() => void load()}>
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <StatCards
+        items={[
+          { label: 'Matching Registrations', value: data.total || 0 },
+          { label: 'Total Paid Registrations', value: data.stats?.paidCount || 0 },
+        ]}
+      />
+
+      <div className="td-filters">
+        <input
+          className="td-input"
+          type="search"
+          placeholder="Search by registration no, name, mobile, email, payment ID…"
+          value={q}
+          onChange={(event) => {
+            setPage(1)
+            setQ(event.target.value)
+          }}
+        />
+        <select
+          className="td-input"
+          value={status}
+          onChange={(event) => {
+            setPage(1)
+            setStatus(event.target.value)
+          }}
+        >
+          <option value="all">All statuses</option>
+          <option value="paid">Paid</option>
+          <option value="created">Pending payment</option>
+          <option value="failed">Failed</option>
+        </select>
+      </div>
+
+      {error ? <p className="td-error">{error}</p> : null}
+      {loading ? <p className="td-muted">Loading registrations…</p> : null}
+
+      <div className="td-sheet-wrap">
+        <table className="td-sheet">
+          <thead>
+            <tr>
+              <th className="td-sheet-rownum">#</th>
+              <th>Registration No.</th>
+              <th>Candidate</th>
+              <th>Mobile</th>
+              <th>Email</th>
+              <th>Mode</th>
+              <th>Fee</th>
+              <th>Status</th>
+              <th>Payment ID</th>
+              <th>Order ID</th>
+              <th>Paid at</th>
+              <th>Submitted</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(data.registrations || []).length === 0 ? (
+              <tr>
+                <td colSpan={13} className="td-empty">
+                  No registrations found matching current filter.
+                </td>
+              </tr>
+            ) : (
+              data.registrations.map((row, idx) => (
+                <tr key={row.id}>
+                  <td className="td-sheet-rownum">{((data.page || page) - 1) * 20 + idx + 1}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="td-copy-inline td-admission-chip"
+                      onClick={() => copyText(`reg-${row.id}`, row.registrationNumber)}
+                      title="Click to copy Registration Number"
+                    >
+                      {row.registrationNumber || 'REG-—'}
+                      <Copy size={12} />
+                    </button>
+                    {copiedKey === `reg-${row.id}` ? (
+                      <span style={{ fontSize: '10px', color: '#15803d', display: 'block' }}>
+                        Copied!
+                      </span>
+                    ) : null}
+                  </td>
+                  <td><strong>{row.name}</strong></td>
+                  <td>{row.phone}</td>
+                  <td>{row.email || '—'}</td>
+                  <td>
+                    <span className={`td-mode-chip td-mode-chip--${row.courseMode}`}>
+                      {row.courseModeLabel || row.courseMode}
+                    </span>
+                  </td>
+                  <td><strong>{row.amountLabel}</strong></td>
+                  <td>
+                    <span
+                      className={`td-pay-status td-pay-status--${row.status === 'paid' ? 'paid' : row.status === 'failed' ? 'unpaid' : 'partial'}`}
+                    >
+                      {ADMISSION_STATUS_LABELS[row.status] || row.status}
+                    </span>
+                  </td>
+                  <td className="td-sheet-note">
+                    {row.razorpayPaymentId ? (
+                      <button
+                        type="button"
+                        className="td-copy-inline td-sheet-mono"
+                        onClick={() => copyText(`pay-${row.id}`, row.razorpayPaymentId)}
+                        title={`Copy ${row.razorpayPaymentId}`}
+                      >
+                        {row.razorpayPaymentId.slice(0, 14)}…
+                        <Copy size={11} />
+                      </button>
+                    ) : '—'}
+                  </td>
+                  <td className="td-sheet-note td-sheet-mono" title={row.razorpayOrderId || ''}>
+                    {row.razorpayOrderId ? `${row.razorpayOrderId.slice(0, 12)}…` : '—'}
+                  </td>
+                  <td>{row.paidAt ? formatDate(row.paidAt) : '—'}</td>
+                  <td>{formatDate(row.createdAt)}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="td-btn td-btn--ghost"
+                      style={{ padding: '3px 8px', fontSize: '0.78rem' }}
+                      onClick={() => setSelectedRegistration(row)}
+                      title="View registration and payment details"
+                    >
+                      <Eye size={13} style={{ marginRight: 4 }} /> Details
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Pagination
+        page={data.page || page}
+        totalPages={data.totalPages || 1}
+        onChange={setPage}
+      />
+
+      {selectedRegistration ? (
+        <div
+          className="td-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Registration details"
+          onClick={() => setSelectedRegistration(null)}
+        >
+          <div className="td-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="td-modal-head">
+              <div>
+                <h3>Registration Details</h3>
+                <p className="td-muted" style={{ margin: 0, fontSize: '0.82rem' }}>
+                  ₹499 seat reservation · {selectedRegistration.courseModeLabel || selectedRegistration.courseMode}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="td-modal-close"
+                onClick={() => setSelectedRegistration(null)}
+                aria-label="Close details"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="td-modal-body">
+              {receiptError ? <p className="td-error" role="alert">{receiptError}</p> : null}
+              <div className="td-slip-banner">
+                <div>
+                  <div className="td-slip-num-title">Registration Number</div>
+                  <div className="td-slip-num">{selectedRegistration.registrationNumber || 'REG-—'}</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <span
+                    className={`td-pay-status td-pay-status--${selectedRegistration.status === 'paid' ? 'paid' : selectedRegistration.status === 'failed' ? 'unpaid' : 'partial'}`}
+                  >
+                    {ADMISSION_STATUS_LABELS[selectedRegistration.status] || selectedRegistration.status}
+                  </span>
+                  <button
+                    type="button"
+                    className="td-btn td-btn--ghost"
+                    style={{ display: 'flex', marginTop: 8, padding: '2px 8px', fontSize: '0.75rem' }}
+                    onClick={() => copyText('modal-reg', selectedRegistration.registrationNumber)}
+                  >
+                    <Copy size={12} /> {copiedKey === 'modal-reg' ? 'Copied!' : 'Copy Number'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="td-detail-section">
+                <h4>Candidate Information</h4>
+                <div className="td-detail-grid">
+                  <div className="td-detail-item">
+                    <span className="td-detail-k">Full Name</span>
+                    <span className="td-detail-v">{selectedRegistration.name || '—'}</span>
+                  </div>
+                  <div className="td-detail-item">
+                    <span className="td-detail-k">Mobile Number</span>
+                    <div className="td-quick-links" style={{ marginTop: 2 }}>
+                      <span className="td-detail-v">{selectedRegistration.phone ? `+91 ${selectedRegistration.phone}` : '—'}</span>
+                      {selectedRegistration.phone ? (
+                        <>
+                          <a
+                            href={`https://wa.me/91${selectedRegistration.phone}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="td-icon-btn td-icon-btn--wa"
+                            title="Chat on WhatsApp"
+                          >
+                            <WhatsappLogo size={14} />
+                          </a>
+                          <a href={`tel:+91${selectedRegistration.phone}`} className="td-icon-btn" title="Call candidate">
+                            <Phone size={14} />
+                          </a>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="td-detail-item td-detail-item--full">
+                    <span className="td-detail-k">Email</span>
+                    <span className="td-detail-v">
+                      {selectedRegistration.email ? (
+                        <a href={`mailto:${selectedRegistration.email}`} style={{ color: '#166534', textDecoration: 'underline' }}>
+                          {selectedRegistration.email}
+                        </a>
+                      ) : '—'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="td-detail-section">
+                <h4>Course Registration</h4>
+                <div className="td-detail-grid">
+                  <div className="td-detail-item">
+                    <span className="td-detail-k">Course</span>
+                    <span className="td-detail-v">TallyPrime &amp; Computer Course</span>
+                  </div>
+                  <div className="td-detail-item">
+                    <span className="td-detail-k">Learning Mode</span>
+                    <span className="td-detail-v">{selectedRegistration.courseModeLabel || selectedRegistration.courseMode || '—'}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="td-detail-section">
+                <h4>Payment &amp; Transaction</h4>
+                <div className="td-detail-grid">
+                  <div className="td-detail-item">
+                    <span className="td-detail-k">Amount Charged</span>
+                    <span className="td-detail-v" style={{ color: '#15803d', fontSize: '1.05rem' }}>
+                      {selectedRegistration.amountLabel || '—'}
+                    </span>
+                  </div>
+                  <div className="td-detail-item">
+                    <span className="td-detail-k">Payment Status</span>
+                    <span className="td-detail-v">{ADMISSION_STATUS_LABELS[selectedRegistration.status] || selectedRegistration.status}</span>
+                  </div>
+                  <div className="td-detail-item td-detail-item--full">
+                    <span className="td-detail-k">Razorpay Payment ID</span>
+                    <div className="td-quick-links">
+                      <span className="td-detail-v td-sheet-mono">{selectedRegistration.razorpayPaymentId || '—'}</span>
+                      {selectedRegistration.razorpayPaymentId ? (
+                        <button
+                          type="button"
+                          className="td-copy-inline"
+                          onClick={() => copyText('modal-reg-pay', selectedRegistration.razorpayPaymentId)}
+                        >
+                          <Copy size={13} /> {copiedKey === 'modal-reg-pay' ? 'Copied' : ''}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="td-detail-item td-detail-item--full">
+                    <span className="td-detail-k">Razorpay Order ID</span>
+                    <div className="td-quick-links">
+                      <span className="td-detail-v td-sheet-mono">{selectedRegistration.razorpayOrderId || '—'}</span>
+                      {selectedRegistration.razorpayOrderId ? (
+                        <button
+                          type="button"
+                          className="td-copy-inline"
+                          onClick={() => copyText('modal-reg-order', selectedRegistration.razorpayOrderId)}
+                        >
+                          <Copy size={13} /> {copiedKey === 'modal-reg-order' ? 'Copied' : ''}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="td-detail-item">
+                    <span className="td-detail-k">Paid At</span>
+                    <span className="td-detail-v">{selectedRegistration.paidAt ? formatDate(selectedRegistration.paidAt) : '—'}</span>
+                  </div>
+                  <div className="td-detail-item">
+                    <span className="td-detail-k">Form Submitted</span>
+                    <span className="td-detail-v">{formatDate(selectedRegistration.createdAt)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="td-modal-foot">
+              <button
+                type="button"
+                className="td-btn td-btn--ghost"
+                onClick={() => downloadReceipt(selectedRegistration)}
+                disabled={selectedRegistration.status !== 'paid'}
+                title={selectedRegistration.status === 'paid' ? 'Print or save as PDF' : 'Receipt available after payment is confirmed'}
+              >
+                <Printer size={15} style={{ marginRight: 4 }} /> Download Receipt
+              </button>
+              <button
+                type="button"
+                className="td-btn td-btn--primary"
+                onClick={() => setSelectedRegistration(null)}
               >
                 Done
               </button>
