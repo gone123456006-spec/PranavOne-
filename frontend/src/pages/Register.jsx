@@ -434,7 +434,7 @@ export default function Register() {
                   </p>
                 ) : null}
 
-                <fieldset className="admission-mode admission-mode--join">
+                <fieldset className="admission-mode admission-mode--join admission-mode--payment">
                   <legend>Choose payment option</legend>
                   <div className="admission-mode-options">
                     {PAYMENT_OPTIONS.map((option) => (
@@ -449,9 +449,12 @@ export default function Register() {
                           checked={paymentOption === option.id}
                           onChange={() => setPaymentOption(option.id)}
                         />
-                        {option.label} — {option.id === 'registration'
-                          ? pricing.registrationFeeLabel
-                          : pricing.amountLabel}
+                        <span className="payment-option-name">{option.label}</span>
+                        <span className="payment-option-price">
+                          {option.id === 'registration'
+                            ? pricing.registrationFeeLabel
+                            : pricing.amountLabel}
+                        </span>
                       </label>
                     ))}
                   </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { DownloadSimple, FilePdf } from '@phosphor-icons/react'
 import { apiUrl } from '../lib/api.js'
 import AdmissionCongratulations from './AdmissionReceipt.jsx'
 
@@ -385,6 +386,19 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
                   <span className="admission-fee-offer">{pricing.amountLabel}</span>
                 </li>
               </ul>
+              <a
+                href="/course-brochure.html"
+                target="_blank"
+                rel="noreferrer"
+                className="reg-brochure-link"
+              >
+                <FilePdf size={18} weight="fill" className="reg-brochure-icon" aria-hidden="true" />
+                <span className="reg-brochure-text">
+                  <strong>Course Brochure (PDF)</strong>
+                  <small>View or download syllabus &amp; details</small>
+                </span>
+                <DownloadSimple size={15} weight="bold" className="reg-brochure-arrow" aria-hidden="true" />
+              </a>
             </section>
 
             {status === 'error' && message ? (
@@ -398,7 +412,7 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
               </p>
             ) : null}
 
-            <fieldset className="admission-mode admission-mode--join">
+            <fieldset className="admission-mode admission-mode--join admission-mode--payment">
               <legend>Choose payment option</legend>
               <div className="admission-mode-options">
                 {PAYMENT_OPTIONS.map((option) => (
@@ -413,7 +427,10 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
                       checked={paymentOption === option.id}
                       onChange={() => setPaymentOption(option.id)}
                     />
-                    <span>{option.label} — {option.id === 'registration' ? pricing.registrationFeeLabel : pricing.amountLabel}</span>
+                    <span className="payment-option-name">{option.label}</span>
+                    <span className="payment-option-price">
+                      {option.id === 'registration' ? pricing.registrationFeeLabel : pricing.amountLabel}
+                    </span>
                   </label>
                 ))}
               </div>
