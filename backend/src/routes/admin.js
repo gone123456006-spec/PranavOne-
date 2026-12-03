@@ -34,6 +34,7 @@ import {
   updateLead,
 } from '../db/leadsStore.js'
 import { buildUsersExcelBuffer } from '../exportUsersExcel.js'
+import { createJob, deleteJob, listJobs } from '../db/jobsStore.js'
 import {
   formatAmountLabel,
   formatRupeesLabel,
@@ -82,6 +83,37 @@ adminRouter.get('/session', requireSales, (req, res) => {
     username: req.admin.username || null,
     exp: req.admin?.exp || null,
   })
+})
+
+adminRouter.get('/jobs', requireAdmin, async (req, res, next) => {
+  try {
+    res.json(
+      await listJobs({
+        query: req.query.q,
+        page: req.query.page,
+        pageSize: req.query.pageSize,
+      }),
+    )
+  } catch (error) {
+    next(error)
+  }
+})
+
+adminRouter.post('/jobs', requireAdmin, async (req, res, next) => {
+  try {
+    const job = await createJob(req.body || {})
+    res.status(201).json({ job })
+  } catch (error) {
+    next(error)
+  }
+})
+
+adminRouter.delete('/jobs/:id', requireAdmin, async (req, res, next) => {
+  try {
+    res.json(await deleteJob(req.params.id))
+  } catch (error) {
+    next(error)
+  }
 })
 
 /** Legacy full list (payments included) — kept for compatibility. */

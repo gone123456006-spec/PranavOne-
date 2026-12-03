@@ -6,6 +6,7 @@ import { adminRouter } from './admin.js'
 import { admissionsRouter } from './admissions.js'
 import { publicSettingsRouter } from './publicSettings.js'
 import { trackRouter } from './track.js'
+import { jobsRouter } from './jobs.js'
 
 export const apiRouter = Router()
 
@@ -25,3 +26,4 @@ apiRouter.use('/admissions', admissionsRouter)
 apiRouter.use('/admin', adminRouter)
 apiRouter.use('/public/settings', publicSettingsRouter)
 apiRouter.use('/track', trackRouter)
+apiRouter.use('/jobs', jobsRouter)
