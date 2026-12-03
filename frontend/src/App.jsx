@@ -1580,6 +1580,7 @@ export default function App() {
               <ul className="footer-list">
                 <li><a href="#about">About us</a></li>
                 <li><a href="#faq">Frequently asked questions</a></li>
+                <li><Link to="/jobs">Job opportunities</Link></li>
                 <li>
                   <a href="/course-brochure.html" target="_blank" rel="noopener noreferrer">
                     Course brochure

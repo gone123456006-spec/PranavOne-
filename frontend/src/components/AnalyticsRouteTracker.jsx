@@ -6,6 +6,7 @@ import { trackSiteEngage, trackSitePageView } from '../lib/visitorTracking.js'
 const PAGE_TITLES = {
   '/': 'Pranav One — Tally + Computer Course | 100% Placement Opportunities',
   '/register': 'Course Registration — Pranav One',
+  '/jobs': 'Career Opportunities & Jobs — Pranav One',
   '/get-admission': 'Get Admission — Pranav One',
   '/admission': 'Get Admission — Pranav One',
   '/terms': 'Terms & Conditions — Pranav One',

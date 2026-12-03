@@ -4243,27 +4243,27 @@
   right: 22px;
   bottom: 98px;
   z-index: 95;
-  width: min(390px, calc(100vw - 32px));
-  padding: 18px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px;
   border: 1px solid #e4e8eb;
-  border-radius: 22px;
+  border-radius: 18px;
   background: #fff;
   color: #202426;
-  box-shadow: 0 18px 48px rgba(20, 32, 27, 0.2);
+  box-shadow: 0 14px 36px rgba(20, 32, 27, 0.18);
   animation: callback-popup-in 0.24s ease-out both;
 }
 
 .callback-popup-intro {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 118px;
+  grid-template-columns: minmax(0, 1fr) 100px;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .callback-popup-copy h2 {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   color: #202426;
-  font-size: 21px;
+  font-size: 18px;
   font-weight: 750;
   line-height: 1.18;
   letter-spacing: -0.035em;
@@ -4272,14 +4272,14 @@
 .callback-popup-copy p {
   margin: 0;
   color: #6b7074;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .callback-popup-visual {
   position: relative;
-  width: 118px;
-  height: 128px;
+  width: 100px;
+  height: 108px;
 }
 
 .callback-popup-visual svg {
@@ -4326,16 +4326,16 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 48px;
-  border-radius: 9px;
-  font-size: 15px;
+  min-height: 42px;
+  border-radius: 8px;
+  font-size: 14px;
   font-weight: 700;
   text-align: center;
   text-decoration: none;
 }
 
 .callback-popup-action {
-  margin-top: 12px;
+  margin-top: 10px;
   background: #1c2325;
   color: #fff;
   transition: background-color 0.16s ease;
@@ -4347,7 +4347,7 @@
 
 .callback-popup-phone {
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 6px;
   border: 1px solid #d8dde1;
   background: #fff;
   color: #44494d;
@@ -4359,20 +4359,20 @@
 
 .callback-popup-close {
   position: absolute;
+  top: -8px;
   right: -8px;
-  bottom: -16px;
   display: grid;
-  width: 50px;
-  height: 50px;
+  width: 28px;
+  height: 28px;
   place-items: center;
   border: 0;
-  border-radius: 14px;
+  border-radius: 50%;
   background: #594be6;
   color: #fff;
-  box-shadow: 0 8px 20px rgba(50, 42, 153, 0.24);
+  box-shadow: 0 4px 12px rgba(50, 42, 153, 0.2);
   cursor: pointer;
   font: inherit;
-  font-size: 38px;
+  font-size: 20px;
   font-weight: 300;
   line-height: 1;
 }
@@ -4401,45 +4401,47 @@
 
 @media (max-width: 520px) {
   .callback-popup {
-    right: 16px;
+    right: 12px;
     bottom: 88px;
-    width: min(350px, calc(100vw - 32px));
-    padding: 15px;
-    border-radius: 16px;
+    width: min(310px, calc(100vw - 24px));
+    padding: 12px;
+    border-radius: 14px;
   }
 
   .callback-popup-intro {
-    grid-template-columns: minmax(0, 1fr) 96px;
-    gap: 0;
+    grid-template-columns: minmax(0, 1fr) 82px;
+    gap: 4px;
   }
 
   .callback-popup-copy h2 {
-    font-size: 19px;
+    font-size: 16px;
   }
 
   .callback-popup-copy p {
-    font-size: 13px;
+    font-size: 12px;
   }
 
   .callback-popup-visual {
-    width: 96px;
-    height: 108px;
+    width: 82px;
+    height: 92px;
   }
 
   .callback-popup-action,
   .callback-popup-phone {
-    min-height: 44px;
-    font-size: 14px;
+    min-height: 38px;
+    font-size: 12.5px;
   }
 
   .callback-popup-action {
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .callback-popup-close {
-    width: 44px;
-    height: 44px;
-    font-size: 34px;
+    top: -6px;
+    right: -6px;
+    width: 24px;
+    height: 24px;
+    font-size: 17px;
   }
 }
 

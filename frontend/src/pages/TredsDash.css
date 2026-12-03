@@ -541,6 +541,59 @@
   gap: 0;
 }
 
+.td-job-form {
+  max-width: 720px;
+  margin-bottom: 24px;
+}
+
+.td-job-form > .td-muted {
+  margin-bottom: 12px;
+}
+
+.td-jobs-subtitle {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.td-jobs-list-head {
+  margin-top: 20px;
+}
+
+.td-job-admin-list {
+  display: grid;
+  gap: 8px;
+}
+
+.td-job-admin-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.td-job-admin-copy {
+  min-width: 0;
+}
+
+.td-job-admin-row h3 {
+  margin: 0 0 6px;
+}
+
+.td-job-admin-row .td-muted {
+  margin: 0;
+}
+
+.td-job-admin-url {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.td-job-admin-row .td-btn {
+  flex: 0 0 auto;
+}
+
 .td-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.82rem;
@@ -1889,6 +1942,14 @@
 
   .td-card {
     padding: 14px;
+  }
+
+  .td-job-admin-row {
+    flex-direction: column;
+  }
+
+  .td-job-admin-row .td-btn {
+    align-self: flex-start;
   }
 
   .td-stepper button {

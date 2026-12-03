@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   CheckCircle,
+  Briefcase,
   Crown,
   Eye,
   FileArrowDown,
@@ -32,6 +33,7 @@ import {
   VisitorsSection,
 } from './tredsdash/sections.jsx'
 import { SalesSection } from './tredsdash/sales.jsx'
+import { JobsAdminSection } from './tredsdash/jobs.jsx'
 import SEOHead from '../components/SEOHead.jsx'
 import './TredsDash.css'
 
@@ -48,6 +50,7 @@ const NAV = [
   { id: 'visitors', label: 'Visitors', group: 'Website', icon: Eye },
   { id: 'reports', label: 'Exports', group: 'Website', icon: FileArrowDown },
   { id: 'settings', label: 'Settings', group: 'Website', icon: GearSix },
+  { id: 'jobs', label: 'Manage Jobs', group: 'Website', icon: Briefcase },
 ]
 
 const SALES_NAV = NAV.filter((item) => item.group === 'Sales')
@@ -332,6 +335,10 @@ export default function TredsDash() {
 
           {!isSubAdmin && !selectedUserId && visibleSection === 'settings' ? (
             <SettingsSection token={token} onAuthError={onAuthError} />
+          ) : null}
+
+          {!isSubAdmin && !selectedUserId && visibleSection === 'jobs' ? (
+            <JobsAdminSection token={token} onAuthError={onAuthError} />
           ) : null}
         </main>
       </div>
