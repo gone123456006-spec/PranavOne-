@@ -1,7 +1,7 @@
 /**
  * Razorpay helpers for course admissions.
  * Admission fee is read dynamically from settingsStore so the admin can adjust it live.
- * Registration fee is a fixed ₹499.
+ * Registration fee defaults to ₹499 and can be adjusted in app settings.
  */
 import crypto from 'node:crypto'
 import Razorpay from 'razorpay'

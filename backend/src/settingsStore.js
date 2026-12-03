@@ -10,6 +10,7 @@ const KEYS = {
   admissionFeeRupees: 'admission_fee_rupees',
   admissionOriginalFeeRupees: 'admission_original_fee_rupees',
   registrationFeeRupees: 'registration_fee_rupees',
+  admissionFeeMigration: 'admission_fee_pricing_migration',
 }
 
 let memoryCache = null
@@ -18,12 +19,12 @@ const CACHE_MS = 2_000
 
 function envDefaults() {
   const paise = Number(process.env.WORKSHOP_AMOUNT_PAISE || 100)
-  const admFee = Number(process.env.ADMISSION_FEE_RUPEES || 5000)
+  const admFee = Number(process.env.ADMISSION_FEE_RUPEES || 1500)
   const admOrigFee = Number(process.env.ADMISSION_ORIGINAL_FEE_RUPEES || 12000)
   const regFee = Number(process.env.REGISTRATION_FEE_RUPEES || 499)
   return {
     workshopAmountPaise: Number.isFinite(paise) && paise > 0 ? Math.round(paise) : 100,
-    admissionFeeRupees: Number.isFinite(admFee) && admFee > 0 ? Math.round(admFee) : 5000,
+    admissionFeeRupees: Number.isFinite(admFee) && admFee > 0 ? Math.round(admFee) : 1500,
     admissionOriginalFeeRupees:
       Number.isFinite(admOrigFee) && admOrigFee > 0 ? Math.round(admOrigFee) : 12000,
     registrationFeeRupees: Number.isFinite(regFee) && regFee > 0 ? Math.round(regFee) : 499,
@@ -55,6 +56,22 @@ function invalidateCache() {
 }
 
 async function readMongoSettings() {
+  const migration = await col('settings').findOne({ key: KEYS.admissionFeeMigration })
+  if (Number(migration?.value || 0) < 1) {
+    await col('settings').updateOne(
+      { key: KEYS.admissionFeeRupees, value: { $in: ['5000', 5000] } },
+      { $set: { value: '1500', updatedAt: new Date() } },
+    )
+    await col('settings').updateOne(
+      { key: KEYS.admissionFeeMigration },
+      {
+        $set: { value: '1', updatedAt: new Date() },
+        $setOnInsert: { key: KEYS.admissionFeeMigration },
+      },
+      { upsert: true },
+    )
+  }
+
   const [amountRow, admFeeRow, admOrigFeeRow, regFeeRow] = await Promise.all([
     col('settings').findOne({ key: KEYS.workshopAmountPaise }),
     col('settings').findOne({ key: KEYS.admissionFeeRupees }),

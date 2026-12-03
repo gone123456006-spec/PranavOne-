@@ -8,7 +8,7 @@ export const COURSE_MODES = ['online', 'offline']
 export const ADMISSION_STATUSES = ['created', 'paid', 'failed']
 
 /** Offer price charged via Razorpay. */
-export const ADMISSION_FEE_PAISE = 500_000 // ₹5,000
+export const ADMISSION_FEE_PAISE = 150_000 // ₹1,500
 export const ADMISSION_FEE_ORIGINAL_PAISE = 1_200_000 // ₹12,000 (display only)
 
 /** Fixed registration fee — ₹499 */
