@@ -5,6 +5,7 @@ import { trackSiteEngage, trackSitePageView } from '../lib/visitorTracking.js'
 
 const PAGE_TITLES = {
   '/': 'Pranav One — Tally + Computer Course | 100% Placement Opportunities',
+  '/register': 'Course Registration — Pranav One',
   '/get-admission': 'Get Admission — Pranav One',
   '/admission': 'Get Admission — Pranav One',
   '/terms': 'Terms & Conditions — Pranav One',
@@ -18,14 +19,26 @@ const PAGE_TITLES = {
 export default function AnalyticsRouteTracker() {
   const location = useLocation()
   const engagedRef = useRef(false)
+  const previousPagePathRef = useRef(null)
 
   useEffect(() => {
+    const path = `${location.pathname}${location.search}`
+    const title = PAGE_TITLES[location.pathname] || document.title
+    const previousPath = previousPagePathRef.current
+    previousPagePathRef.current = path
+
     if (location.pathname.startsWith('/tredsdash') || location.pathname.startsWith('/admin')) {
       return undefined
     }
 
-    const path = `${location.pathname}${location.search}`
-    const title = PAGE_TITLES[location.pathname] || document.title
+    if (previousPath && previousPath !== path) {
+      window.gtag('event', 'page_view', {
+        page_title: title,
+        page_location: window.location.href,
+        page_path: path,
+      })
+    }
+
     trackMetaPageView()
     void trackSitePageView({ path, title })
 
