@@ -16,7 +16,7 @@ const COURSE = {
   duration: '3 Months',
   modules: 'TallyPrime, GST & Accounting, MS Word, Excel, PowerPoint',
   placement: '100% Job Assistance',
-  fee: '₹5,000',
+  fee: '₹1,500',
   mode_online: 'Live Online Classes',
   mode_offline: 'In-Centre Classroom',
 }
@@ -406,7 +406,7 @@ export default function AdmissionCongratulations({ paid, onClose }) {
             <div className="adm-receipt-grid">
               <div className="adm-rf">
                 <span className="adm-rf-label">Amount Paid</span>
-                <strong className="adm-rf-value adm-rf-amount">{paid?.amountLabel || '₹5,000'}</strong>
+                <strong className="adm-rf-value adm-rf-amount">{paid?.amountLabel || '₹1,500'}</strong>
               </div>
               <div className="adm-rf">
                 <span className="adm-rf-label">Payment Via</span>

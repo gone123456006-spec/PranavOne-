@@ -11,10 +11,13 @@ import './Register.css'
 
 const COURSE_MODES = [
   { id: 'online', label: 'Online' },
-  { id: 'offline', label: 'Offline' },
 ]
 
 const REGISTRATION_FEE_RUPEES = 499
+const PAYMENT_OPTIONS = [
+  { id: 'registration', label: 'Registration' },
+  { id: 'direct', label: 'Direct admission' },
+]
 
 function FieldIcon({ filled, children }) {
   if (filled) {
@@ -63,13 +66,14 @@ export default function Register() {
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [courseMode, setCourseMode] = useState('online')
+  const [paymentOption, setPaymentOption] = useState('registration')
   const [consent, setConsent] = useState(false)
   const [status, setStatus] = useState('idle')
   const [message, setMessage] = useState('')
   const [registered, setRegistered] = useState(null)
   const [pricing, setPricing] = useState({
-    amountRupees: 5000,
-    amountLabel: '₹5,000',
+    amountRupees: 1500,
+    amountLabel: '₹1,500',
     originalAmountRupees: 12000,
     originalAmountLabel: '₹12,000',
     registrationFeeRupees: REGISTRATION_FEE_RUPEES,
@@ -155,7 +159,12 @@ export default function Register() {
 
     setStatus('loading')
     try {
-      const orderRes = await fetch(apiUrl('/api/admissions/create-registration-order'), {
+      const isRegistration = paymentOption === 'registration'
+      const orderRes = await fetch(
+        apiUrl(isRegistration
+          ? '/api/admissions/create-registration-order'
+          : '/api/admissions/create-order'),
+        {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
@@ -164,7 +173,8 @@ export default function Register() {
           email: email.trim(),
           courseMode,
         }),
-      })
+        },
+      )
       const orderData = await orderRes.json().catch(() => ({}))
       if (!orderRes.ok) {
         throw new Error(orderData.message || 'Could not initiate registration.')
@@ -179,7 +189,9 @@ export default function Register() {
           amount: orderData.order.amount,
           currency: orderData.order.currency || 'INR',
           name: 'Pranav One',
-          description: `Registration · ${courseMode === 'offline' ? 'Offline' : 'Online'} Course`,
+          description: isRegistration
+            ? 'Registration · Online Course'
+            : 'Tally + Computer Course Admission',
           order_id: orderData.order.id,
           prefill: {
             name: name.trim(),
@@ -188,23 +200,38 @@ export default function Register() {
           },
           notes: {
             registrationId: orderData.registration?.id,
+            admissionId: orderData.admission?.id,
             courseMode,
           },
           theme: { color: '#1f7a4d' },
           handler: async (response) => {
             try {
-              const verifyRes = await fetch(apiUrl('/api/admissions/verify-registration'), {
+              const verifyRes = await fetch(
+                apiUrl(isRegistration
+                  ? '/api/admissions/verify-registration'
+                  : '/api/admissions/verify'),
+                {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
                 body: JSON.stringify(response),
-              })
+                },
+              )
               const verifyData = await verifyRes.json().catch(() => ({}))
               if (!verifyRes.ok) {
                 throw new Error(verifyData.message || 'Registration verification failed.')
               }
-              setRegistered(verifyData.registration)
+              const payment = isRegistration ? verifyData.registration : verifyData.admission
+              setRegistered(isRegistration
+                ? {
+                    ...payment,
+                    admissionNumber: payment.registrationNumber || payment.admissionNumber,
+                    amountLabel: `${payment.amountLabel} (Registration)`,
+                  }
+                : payment)
               setStatus('success')
-              setMessage('Registration confirmed. Your seat is reserved.')
+              setMessage(isRegistration
+                ? 'Registration confirmed. Your seat is reserved.'
+                : 'Payment successful. Your admission is confirmed.')
               resolve()
             } catch (err) {
               setStatus('error')
@@ -236,8 +263,8 @@ export default function Register() {
   return (
     <div className="popup-overlay join-form-overlay get-admission-page" role="presentation">
       <SEOHead
-        title="Course Registration Form — Reserve Your Seat for ₹499 | Pranav One Institute Patna"
-        description="Register for TallyPrime &amp; Computer Course at Pranav One Institute Patna for just ₹499. Fill the registration form to reserve your seat. Admission form available at Boring Road Chauraha, Patna."
+        title="Course Registration — ₹499 or Direct Admission ₹1,500 | Pranav One Institute Patna"
+        description="Reserve your seat for ₹499 or choose direct admission for ₹1,500 to the TallyPrime &amp; Computer Course at Pranav One Institute Patna."
         canonical="https://pranavone.in/register"
       />
       <div
@@ -260,7 +287,9 @@ export default function Register() {
             <>
               <h2 id="register-form-title">Course Registration</h2>
               <p className="join-sub">
-                Reserve your seat with a {pricing.registrationFeeLabel} registration fee, credited toward your {pricing.amountLabel} course tuition at admission.
+                {paymentOption === 'registration'
+                  ? `Reserve your seat with a ${pricing.registrationFeeLabel} registration fee, credited toward your ${pricing.amountLabel} course tuition at admission.`
+                  : `Pay ${pricing.amountLabel} for direct admission to the course.`}
               </p>
 
               <form className="join-form" onSubmit={handleRegister} noValidate autoComplete="on">
@@ -364,15 +393,19 @@ export default function Register() {
                       <span className="admission-fee-offer">{pricing.amountLabel}</span>
                     </li>
                     <li className="admission-fee-row">
-                      <strong>Registration fee:</strong>
-                      <span className="admission-fee-offer">{pricing.registrationFeeLabel}</span>
+                      <strong>{paymentOption === 'registration' ? 'Registration fee:' : 'Direct admission:'}</strong>
+                      <span className="admission-fee-offer">
+                        {paymentOption === 'registration' ? pricing.registrationFeeLabel : pricing.amountLabel}
+                      </span>
                       <span className="reg-fee-credit">(Payable now)</span>
                     </li>
-                    <li className="admission-fee-row">
-                      <strong>Remaining at admission:</strong>
-                      <span className="admission-fee-offer">{remainingLabel}</span>
-                      <span className="reg-fee-credit">({pricing.amountLabel} − {pricing.registrationFeeLabel})</span>
-                    </li>
+                    {paymentOption === 'registration' ? (
+                      <li className="admission-fee-row">
+                        <strong>Remaining at admission:</strong>
+                        <span className="admission-fee-offer">{remainingLabel}</span>
+                        <span className="reg-fee-credit">({pricing.amountLabel} − {pricing.registrationFeeLabel})</span>
+                      </li>
+                    ) : null}
                   </ul>
 
                   <a
@@ -401,8 +434,35 @@ export default function Register() {
                   </p>
                 ) : null}
 
+                <fieldset className="admission-mode admission-mode--join">
+                  <legend>Choose payment option</legend>
+                  <div className="admission-mode-options">
+                    {PAYMENT_OPTIONS.map((option) => (
+                      <label
+                        key={option.id}
+                        className={`admission-mode-option ${paymentOption === option.id ? 'is-selected' : ''}`}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentOption"
+                          value={option.id}
+                          checked={paymentOption === option.id}
+                          onChange={() => setPaymentOption(option.id)}
+                        />
+                        {option.label} — {option.id === 'registration'
+                          ? pricing.registrationFeeLabel
+                          : pricing.amountLabel}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+
                 <button className="btn-trial" type="submit" disabled={status === 'loading'}>
-                  {status === 'loading' ? 'Processing…' : `Pay ${pricing.registrationFeeLabel} & Reserve Seat`}
+                  {status === 'loading'
+                    ? 'Processing…'
+                    : paymentOption === 'registration'
+                      ? `Pay ${pricing.registrationFeeLabel} & Reserve Seat`
+                      : `Pay ${pricing.amountLabel} & Confirm Admission`}
                 </button>
 
                 <label className="consent consent--compact">
@@ -419,12 +479,6 @@ export default function Register() {
                   </span>
                 </label>
 
-                <p className="reg-admission-switch">
-                  Already registered?{' '}
-                  <Link className="form-terms-link" to="/get-admission">
-                    Proceed to full admission
-                  </Link>
-                </p>
               </form>
             </>
           )}
@@ -432,11 +486,7 @@ export default function Register() {
 
         {status === 'success' && registered ? (
           <AdmissionCongratulations
-            paid={{
-              ...registered,
-              admissionNumber: registered.registrationNumber || registered.admissionNumber,
-              amountLabel: `${pricing.registrationFeeLabel} (Registration)`,
-            }}
+            paid={registered}
             onClose={handleClose}
           />
         ) : null}

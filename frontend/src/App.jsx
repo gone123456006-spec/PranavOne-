@@ -15,31 +15,44 @@ import './App.css'
 const WHATSAPP_SUPPORT_PHONE = '919153832948'
 const WHATSAPP_CHANNEL_URL =
   'https://whatsapp.com/channel/0029Vb8bHENHQbRzGerkML0N'
+const CALLBACK_POPUP_DISMISSED_KEY = 'pranavone_callback_popup_dismissed'
 
 const PAST_EVENTS = [
   {
     lead: 'MS Excel for Accountants:',
     rest: 'Formulas, Pivot Tables & MIS Reports',
+    subtitle:
+      'Build practical spreadsheet skills with formulas, lookup functions, pivot tables, and MIS reports. Organize accounting data, summarize performance, and prepare clear business insights for everyday financial tasks and office work.',
   },
   {
     lead: 'GST Billing in TallyPrime:',
     rest: 'E-Invoice, Returns & Reconciliation',
+    subtitle:
+      'Learn GST invoicing in TallyPrime, including e-invoice preparation, return workflows, and account reconciliation. Practice accurate tax records, resolve common billing issues, and understand compliance steps for businesses of different sizes.',
   },
   {
     lead: 'TallyPrime from Scratch:',
     rest: 'Ledgers, Vouchers & Reports',
+    subtitle:
+      'Start with company setup, then create ledgers, record vouchers, and review reports in TallyPrime. Build confidence through guided accounting exercises that connect everyday transactions with accurate financial records and reporting.',
   },
   {
     lead: 'Banking in TallyPrime:',
     rest: 'BRS, TDS & Year-End Closing',
+    subtitle:
+      'Understand bank reconciliation statements, TDS entries, and year-end closing in TallyPrime. Practice matching transactions, checking tax deductions, and preparing reliable account balances for smoother financial closing and clear audit records.',
   },
   {
     lead: 'Inventory & Payroll in TallyPrime:',
     rest: 'Stock, Godowns & Salary Processing',
+    subtitle:
+      'Manage inventory, stock groups, godowns, and payroll processes using TallyPrime. Learn to track stock movement, calculate employee salaries, record statutory deductions, and maintain organized business records for reliable monthly reporting.',
   },
   {
     lead: 'Computer Basics for Beginners:',
     rest: 'Windows, Files, Internet & Email',
+    subtitle:
+      'Learn essential computer skills, from navigating Windows and managing files to using email and internet tools. Practice safe browsing, document organization, and productive digital habits for daily work and study.',
   },
 ]
 
@@ -61,7 +74,7 @@ function StudentVideo({ video, index }) {
     return (
       <div className="testimonial-video testimonial-video--embed">
         <iframe
-          src={`https://www.instagram.com/reel/${video.reel}/embed`}
+          src={`https://www.instagram.com/reel/${video.reel}/embed?autoplay=1&mute=1`}
           title={title}
           loading="lazy"
           allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
@@ -78,12 +91,14 @@ function StudentVideo({ video, index }) {
         src={video.src}
         poster={video.poster}
         preload="metadata"
+        autoPlay
+        muted
+        loop
         playsInline
         controls={playing}
         controlsList="nodownload noremoteplayback"
         disablePictureInPicture
         onPlay={() => setPlaying(true)}
-        onEnded={() => setPlaying(false)}
         onError={() => setFailed(true)}
         aria-label={title}
       />
@@ -234,6 +249,88 @@ function WhatsAppFloat() {
   )
 }
 
+function VisitorCallbackPopup() {
+  const [open, setOpen] = useState(false)
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return window.sessionStorage.getItem(CALLBACK_POPUP_DISMISSED_KEY) === '1'
+    } catch (error) {
+      console.warn('[callback-popup] Could not read session storage.', error)
+      return false
+    }
+  })
+
+  useEffect(() => {
+    if (dismissed) return undefined
+    const timer = window.setTimeout(() => setOpen(true), 7000)
+    return () => window.clearTimeout(timer)
+  }, [dismissed])
+
+  function close() {
+    setOpen(false)
+    setDismissed(true)
+    try {
+      window.sessionStorage.setItem(CALLBACK_POPUP_DISMISSED_KEY, '1')
+    } catch (error) {
+      console.warn('[callback-popup] Could not save dismissal.', error)
+    }
+  }
+
+  if (!open) return null
+
+  const callbackMessage =
+    'Hi Pranav One, please call me back about course details and admissions.'
+  const callbackHref =
+    `https://wa.me/${WHATSAPP_SUPPORT_PHONE}?text=${encodeURIComponent(callbackMessage)}`
+
+  return (
+    <aside className="callback-popup" role="dialog" aria-labelledby="callback-popup-title">
+      <div className="callback-popup-intro">
+        <div className="callback-popup-copy">
+          <h2 id="callback-popup-title">Have questions about our course?</h2>
+          <p>Our admissions team can help with course details and upcoming batches.</p>
+        </div>
+        <div className="callback-popup-visual" aria-hidden="true">
+          <svg viewBox="0 0 180 180">
+            <circle cx="94" cy="90" r="82" fill="#e4f1fb" />
+            <path d="M40 174c4-32 22-49 54-49s50 17 54 49" fill="#f1c45d" />
+            <path d="M56 77c0-32 14-50 39-50 29 0 42 21 38 53l-5 28c-5 22-18 35-36 35s-31-13-36-35z" fill="#432b25" />
+            <ellipse cx="95" cy="83" rx="28" ry="35" fill="#f2b698" />
+            <path d="M67 71c4-25 19-38 39-38 14 0 24 8 30 22-12-4-22-12-27-20-10 15-24 23-42 26z" fill="#432b25" />
+            <path d="M82 84h1m24 0h1" stroke="#38251f" strokeWidth="4" strokeLinecap="round" />
+            <path d="M88 101c5 5 11 5 16 0" fill="none" stroke="#b65d50" strokeWidth="3" strokeLinecap="round" />
+          </svg>
+          <span className="callback-popup-bubble">
+            <span />
+            <span />
+            <span />
+          </span>
+        </div>
+      </div>
+      <a
+        className="callback-popup-action"
+        href={callbackHref}
+        target="_blank"
+        rel="noreferrer"
+      >
+        Request a call back
+      </a>
+      <a className="callback-popup-phone" href="tel:+919155560423">
+        <span>or call us at</span>
+        <strong>+91 91555 60423</strong>
+      </a>
+      <button
+        type="button"
+        className="callback-popup-close"
+        aria-label="Close callback popup"
+        onClick={close}
+      >
+        ×
+      </button>
+    </aside>
+  )
+}
+
 function ChannelQrFloat() {
   const [open, setOpen] = useState(false)
   const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(WHATSAPP_CHANNEL_URL)}`
@@ -373,7 +470,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'What is the TallyPrime course fee at Pranav One Patna?',
-    a: 'The 3-month TallyPrime & Computer Course fee is ₹5,000 (regular fee ₹12,000). You can reserve your seat by paying a ₹499 registration fee, which is fully adjusted in your admission fee.',
+    a: 'The 3-month TallyPrime & Computer Course fee is ₹1,500. You can reserve your seat by paying a ₹499 registration fee, which is fully adjusted in your admission fee.',
   },
 ]
 
@@ -433,6 +530,35 @@ export default function App() {
     return () => {
       active = false
     }
+  }, [])
+
+  useEffect(() => {
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !('IntersectionObserver' in window)
+    ) {
+      return undefined
+    }
+
+    const sections = document.querySelectorAll('main > section')
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible')
+            observer.unobserve(entry.target)
+          }
+        })
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
+    )
+
+    sections.forEach((section) => {
+      section.classList.add('scroll-reveal')
+      observer.observe(section)
+    })
+
+    return () => observer.disconnect()
   }, [])
 
   async function refreshSubscription() {
@@ -1246,6 +1372,7 @@ export default function App() {
                   <h3>
                     Masterclass: {event.lead} {event.rest}
                   </h3>
+                  <p className="event-subtitle">{event.subtitle}</p>
 
                   <button
                     type="button"
@@ -1376,17 +1503,32 @@ export default function App() {
             <span className="faq-title-main">About Pranav One</span>
             <span className="faq-title-sep"> — </span>
             <span className="faq-title-sub">
-              #1 TallyPrime &amp; Computer Institute in Patna
+              Practical TallyPrime &amp; Computer Training in Patna
             </span>
           </h2>
           <div className="faq-list">
             <article className="faq-item">
               <p className="faq-answer">
-                <strong>Pranav One Institute</strong>, located at{' '}
-                <strong>206 Verma Center, Boring Road Chauraha, Patna – 800001</strong>,
-                provides job-ready training in <strong>TallyPrime, GST Billing, Accounting, MS Excel, and Computer Fundamentals</strong>.
-                Our 3-month practical program (available in both offline classroom and online modes) includes <strong>100% job placement support</strong> for roles such as Accountant, Tally Operator, Billing Executive, and Back Office Executive across Patna and Bihar.
-                You can reserve a seat with the <Link to="/register">Registration Form</Link> or complete your enrollment via the <Link to="/get-admission">Admission Form</Link>, or view the <a href="/course-brochure.html" target="_blank" rel="noopener noreferrer">Course Brochure (PDF)</a>.
+                <strong>Pranav One Institute</strong> offers practical, career-focused training from{' '}
+                <strong>206 Verma Center, Boring Road Chauraha, Patna – 800001</strong>.
+                Our three-month program covers TallyPrime, GST billing, accounting,
+                MS Excel, and computer fundamentals, with both classroom and online
+                learning options.
+              </p>
+              <p className="faq-answer">
+                Students build hands-on skills for accounting and office roles such
+                as Accountant, Tally Operator, Billing Executive, and Back Office
+                Executive. Every student receives placement support, including
+                resume guidance, interview preparation, and connections to
+                opportunities across Patna and Bihar.
+              </p>
+              <p className="faq-answer">
+                To get started, use the <Link to="/register">Registration Form</Link>
+                {' '}to reserve a seat, complete enrollment through the{' '}
+                <Link to="/get-admission">Admission Form</Link>, or explore the{' '}
+                <a href="/course-brochure.html" target="_blank" rel="noopener noreferrer">
+                  Course Brochure (PDF)
+                </a>.
               </p>
             </article>
           </div>
@@ -1422,37 +1564,55 @@ export default function App() {
 
       <footer className="footer">
         <div className="footer-inner">
-          <div className="footer-top">
+          <div className="footer-main">
             <div className="footer-brand-block">
               <a className="footer-brand" href="#top">
-                <img
-                  className="brand-logo brand-logo--footer"
-                  src="/images/pranavone-logo-green.png"
-                  alt="Pranav One"
-                />
+                <span className="footer-brand-name">Pranav One</span>
+                <span className="footer-brand-type">Institute</span>
               </a>
               <p className="footer-tagline">
-                Tally + Computer Course with 100% placement opportunities.
+                Practical TallyPrime, accounting and computer training in Patna.
               </p>
-              <address className="footer-tagline" style={{ fontStyle: 'normal', marginTop: '6px' }}>
-                206 Verma Center, Boring Road Chauraha, Patna – 800001 · +91 9155560423 · support@gmail.com
+            </div>
+
+            <nav className="footer-column" aria-label="Explore">
+              <h2 className="footer-heading">Explore</h2>
+              <ul className="footer-list">
+                <li><a href="#about">About us</a></li>
+                <li><a href="#faq">Frequently asked questions</a></li>
+                <li>
+                  <a href="/course-brochure.html" target="_blank" rel="noopener noreferrer">
+                    Course brochure
+                  </a>
+                </li>
+              </ul>
+            </nav>
+
+            <nav className="footer-column" aria-label="Admissions and policies">
+              <h2 className="footer-heading">Admissions</h2>
+              <ul className="footer-list">
+                <li><Link to="/get-admission">Admission form</Link></li>
+                <li><Link to="/register">Registration</Link></li>
+                <li><Link to="/refund-policy">Refund policy</Link></li>
+                <li><Link to="/refund-policy#job-assistance">Job assistance policy</Link></li>
+                <li><Link to="/terms">Terms &amp; conditions</Link></li>
+              </ul>
+            </nav>
+
+            <div className="footer-column">
+              <h2 className="footer-heading">Contact</h2>
+              <address className="footer-contact">
+                <span>206 Verma Center</span>
+                <span>Boring Road Chauraha, Patna – 800001</span>
+                <a href="tel:+919155560423">+91 91555 60423</a>
+                <a href="mailto:support@gmail.com">support@gmail.com</a>
               </address>
             </div>
           </div>
 
           <div className="footer-bottom">
-            <nav className="footer-links" aria-label="Site links and policies">
-              <Link to="/get-admission">Admission Form</Link>
-              <Link to="/register">Registration Form</Link>
-              <a href="/course-brochure.html" target="_blank" rel="noopener noreferrer">Course Pamphlet</a>
-              <a href="#about">About Us</a>
-              <a href="#faq">FAQs</a>
-              <Link to="/refund-policy">Refund Policy</Link>
-              <Link to="/refund-policy#job-assistance">100% Job Assistance</Link>
-              <Link to="/terms">Terms &amp; Conditions</Link>
-            </nav>
             <p className="footer-copy">
-              © {new Date().getFullYear()} Pranav One. All rights reserved.
+              © {new Date().getFullYear()} Pranav One Institute. All rights reserved.
             </p>
           </div>
         </div>
@@ -1655,6 +1815,7 @@ export default function App() {
       )}
 
       {subscriptionActive ? <ChannelQrFloat /> : null}
+      {!user && !showJoinForm ? <VisitorCallbackPopup /> : null}
       <WhatsAppFloat />
     </div>
   )

@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Info } from '@phosphor-icons/react'
+import { Link } from 'react-router-dom'
 import { apiUrl } from '../lib/api.js'
 import AdmissionCongratulations from './AdmissionReceipt.jsx'
 
 const COURSE_MODES = [
   { id: 'online', label: 'Online' },
-  { id: 'offline', label: 'Offline' },
+]
+
+const PAYMENT_OPTIONS = [
+  { id: 'registration', label: 'Registration' },
+  { id: 'direct', label: 'Direct admission' },
 ]
 
 /* Real Indian tricolour flag SVG */
@@ -83,19 +86,19 @@ function loadRazorpayScript() {
 
 export default function AdmissionForm({ onClose, variant = 'modal' }) {
   const isPage = variant === 'page'
-  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [courseMode, setCourseMode] = useState('online')
+  const [paymentOption, setPaymentOption] = useState('direct')
   const [consent, setConsent] = useState(false)
   const [status, setStatus] = useState('idle')
   const [message, setMessage] = useState('')
   const [paid, setPaid] = useState(null)
   const [pricing, setPricing] = useState({
-    amountLabel: '₹5,000',
+    amountLabel: '₹1,500',
     originalAmountLabel: '₹12,000',
-    amountRupees: 5000,
+    amountRupees: 1500,
     originalAmountRupees: 12000,
     registrationFeeLabel: '₹499',
     registrationFeeRupees: 499,
@@ -165,7 +168,12 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
 
     setStatus('loading')
     try {
-      const orderRes = await fetch(apiUrl('/api/admissions/create-order'), {
+      const isRegistration = paymentOption === 'registration'
+      const orderRes = await fetch(
+        apiUrl(isRegistration
+          ? '/api/admissions/create-registration-order'
+          : '/api/admissions/create-order'),
+        {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
@@ -174,7 +182,8 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
           email: email.trim(),
           courseMode,
         }),
-      })
+        },
+      )
       const orderData = await orderRes.json().catch(() => ({}))
       if (!orderRes.ok) {
         throw new Error(orderData.message || 'Could not start payment.')
@@ -189,7 +198,9 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
           amount: orderData.order.amount,
           currency: orderData.order.currency || 'INR',
           name: 'Pranav One',
-          description: 'Tally + Computer Course Admission',
+          description: isRegistration
+            ? 'Registration · Online Course'
+            : 'Tally + Computer Course Admission',
           order_id: orderData.order.id,
           prefill: {
             name: name.trim(),
@@ -198,23 +209,38 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
           },
           notes: {
             admissionId: orderData.admission?.id,
+            registrationId: orderData.registration?.id,
             courseMode,
           },
           theme: { color: '#1f7a4d' },
           handler: async (response) => {
             try {
-              const verifyRes = await fetch(apiUrl('/api/admissions/verify'), {
+              const verifyRes = await fetch(
+                apiUrl(isRegistration
+                  ? '/api/admissions/verify-registration'
+                  : '/api/admissions/verify'),
+                {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
                 body: JSON.stringify(response),
-              })
+                },
+              )
               const verifyData = await verifyRes.json().catch(() => ({}))
               if (!verifyRes.ok) {
                 throw new Error(verifyData.message || 'Payment verification failed.')
               }
-              setPaid(verifyData.admission)
+              const payment = isRegistration ? verifyData.registration : verifyData.admission
+              setPaid(isRegistration
+                ? {
+                    ...payment,
+                    admissionNumber: payment.registrationNumber || payment.admissionNumber,
+                    amountLabel: `${payment.amountLabel} (Registration)`,
+                  }
+                : payment)
               setStatus('success')
-              setMessage('Payment successful. Your admission is confirmed.')
+              setMessage(isRegistration
+                ? 'Registration confirmed. Your seat is reserved.'
+                : 'Payment successful. Your admission is confirmed.')
               resolve()
             } catch (err) {
               setStatus('error')
@@ -249,23 +275,8 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
         <>
           <h2 id="admission-form-title">Course Admission</h2>
           <p className="join-sub">
-            Enter your details to enroll. Full admission confirms your seat with immediate access to course materials and batch scheduling.
+            Choose a {pricing.registrationFeeLabel} registration to reserve your seat or pay {pricing.amountLabel} for direct admission.
           </p>
-
-          <div className="adm-reg-note">
-            <Info size={16} weight="fill" className="adm-reg-note-icon" aria-hidden="true" />
-            <span>
-              Prefer to reserve your seat first?{' '}
-              <button
-                type="button"
-                className="adm-reg-note-link"
-                onClick={() => { onClose?.(); navigate('/register') }}
-              >
-                Register for {pricing.registrationFeeLabel}
-              </button>
-              {' '}— credited toward your total course fee at admission.
-            </span>
-          </div>
 
           <form className="join-form" onSubmit={handlePayNow} noValidate autoComplete="on">
             <label className="pill-field">
@@ -387,8 +398,33 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
               </p>
             ) : null}
 
+            <fieldset className="admission-mode admission-mode--join">
+              <legend>Choose payment option</legend>
+              <div className="admission-mode-options">
+                {PAYMENT_OPTIONS.map((option) => (
+                  <label
+                    key={option.id}
+                    className={`admission-mode-option ${paymentOption === option.id ? 'is-selected' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentOption"
+                      value={option.id}
+                      checked={paymentOption === option.id}
+                      onChange={() => setPaymentOption(option.id)}
+                    />
+                    <span>{option.label} — {option.id === 'registration' ? pricing.registrationFeeLabel : pricing.amountLabel}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
             <button className="btn-trial" type="submit" disabled={status === 'loading'}>
-              {status === 'loading' ? 'Processing…' : `Pay ${pricing.amountLabel} & Confirm Admission`}
+              {status === 'loading'
+                ? 'Processing…'
+                : paymentOption === 'registration'
+                  ? `Pay ${pricing.registrationFeeLabel} & Reserve Seat`
+                  : `Pay ${pricing.amountLabel} & Confirm Admission`}
             </button>
 
             <label className="consent consent--compact">

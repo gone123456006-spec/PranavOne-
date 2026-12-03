@@ -604,7 +604,7 @@ export function ReportsSection({ token, onAuthError }) {
 
 export function SettingsSection({ token, onAuthError }) {
   const [amountRupees, setAmountRupees] = useState('1')
-  const [admissionFeeRupees, setAdmissionFeeRupees] = useState('5000')
+  const [admissionFeeRupees, setAdmissionFeeRupees] = useState('1500')
   const [admissionOriginalFeeRupees, setAdmissionOriginalFeeRupees] = useState('12000')
   const [registrationFeeRupees, setRegistrationFeeRupees] = useState('499')
   const [meta, setMeta] = useState(null)
@@ -617,7 +617,7 @@ export function SettingsSection({ token, onAuthError }) {
       try {
         const res = await adminFetch('/api/admin/settings', { token })
         setAmountRupees(String(res.settings?.amountRupees ?? 1))
-        setAdmissionFeeRupees(String(res.settings?.admissionFeeRupees ?? 5000))
+        setAdmissionFeeRupees(String(res.settings?.admissionFeeRupees ?? 1500))
         setAdmissionOriginalFeeRupees(String(res.settings?.admissionOriginalFeeRupees ?? 12000))
         setRegistrationFeeRupees(String(res.settings?.registrationFeeRupees ?? 499))
         setMeta(res.settings || null)
