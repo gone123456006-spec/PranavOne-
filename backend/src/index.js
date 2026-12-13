@@ -2,6 +2,7 @@ import 'dotenv/config'
 import app from './app.js'
 import { getHost, getPort, getRuntimeStatus } from './config.js'
 import { closeMongo, initMongo, isMongoConfigured, isMongoEnabled } from './db/mongo.js'
+import { startJobsFeedSync, stopJobsFeedSync } from './jobsFeed.js'
 
 const PORT = getPort()
 const HOST = getHost()
@@ -22,6 +23,8 @@ if (!isMongoEnabled() && (isRender || isProduction)) {
   console.error('[db] FATAL: a working MONGODB_URI is required on Render/production.')
   process.exit(1)
 }
+
+startJobsFeedSync()
 
 const MONGO_RETRY_MS = 15_000
 let mongoRetryTimer = null
@@ -61,6 +64,7 @@ const server = app.listen(PORT, HOST, () => {
 function shutdown(signal) {
   console.log(`[shutdown] ${signal} received, closing server...`)
   clearTimeout(mongoRetryTimer)
+  stopJobsFeedSync()
   server.close(async () => {
     await closeMongo().catch(() => undefined)
     process.exit(0)

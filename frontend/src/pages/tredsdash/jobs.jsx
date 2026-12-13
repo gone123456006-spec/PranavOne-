@@ -3,7 +3,13 @@ import { adminFetch, formatDate } from './adminApi.js'
 import { Pagination } from './ui.jsx'
 
 const PAGE_SIZE = 20
-const INITIAL_FORM = { title: '', subtitle: '', url: '' }
+const MIN_SUBTITLE_WORDS = 30
+const MAX_SUBTITLE_WORDS = 35
+const INITIAL_FORM = { title: '', subtitle: '', category: '', url: '' }
+
+function countWords(value) {
+  return value.trim().split(/\s+/).filter(Boolean).length
+}
 
 export function JobsAdminSection({ token, onAuthError }) {
   const [form, setForm] = useState(INITIAL_FORM)
@@ -15,6 +21,7 @@ export function JobsAdminSection({ token, onAuthError }) {
   const [removingId, setRemovingId] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const subtitleWordCount = countWords(form.subtitle)
 
   useEffect(() => {
     let active = true
@@ -43,6 +50,15 @@ export function JobsAdminSection({ token, onAuthError }) {
 
   async function addJob(event) {
     event.preventDefault()
+    if (
+      subtitleWordCount < MIN_SUBTITLE_WORDS ||
+      subtitleWordCount > MAX_SUBTITLE_WORDS
+    ) {
+      setError('Job subtitle must be between 30 and 35 words.')
+      setMessage('')
+      return
+    }
+
     setSaving(true)
     setMessage('')
     setError('')
@@ -102,8 +118,8 @@ export function JobsAdminSection({ token, onAuthError }) {
         <div>
           <h2>Manage Jobs</h2>
           <p className="td-muted">
-            Add current job listings and link applicants to the original source. Listings automatically
-            disappear seven days after they are added.
+            Jobicy and Remote OK remote listings sync automatically. You can also add current jobs
+            from other sources here; listings disappear seven days after publication or posting.
           </p>
         </div>
       </div>
@@ -137,8 +153,28 @@ export function JobsAdminSection({ token, onAuthError }) {
           onChange={updateField}
           minLength={2}
           maxLength={500}
+          aria-describedby="td-job-subtitle-help"
+          aria-invalid={
+            form.subtitle.length > 0 &&
+            (subtitleWordCount < MIN_SUBTITLE_WORDS ||
+              subtitleWordCount > MAX_SUBTITLE_WORDS)
+          }
           placeholder="Briefly describe the role"
           required
+        />
+        <p className="td-muted td-job-word-count" id="td-job-subtitle-help">
+          Use 30–35 words. {subtitleWordCount} words entered.
+        </p>
+
+        <label className="td-label" htmlFor="td-job-category">Category (optional)</label>
+        <input
+          id="td-job-category"
+          className="td-input td-job-category-input"
+          name="category"
+          value={form.category}
+          onChange={updateField}
+          maxLength={80}
+          placeholder="e.g. Accounting & Finance"
         />
 
         <label className="td-label" htmlFor="td-job-url">Original job link (HTTPS)</label>
@@ -181,11 +217,19 @@ export function JobsAdminSection({ token, onAuthError }) {
           <article className="td-card td-job-admin-row" key={job.id}>
             <div className="td-job-admin-copy">
               <h3>{job.title}</h3>
+              {job.category ? <p className="td-muted">{job.category}</p> : null}
               <p className="td-muted">{job.subtitle}</p>
-              <a className="td-link td-job-admin-url" href={job.url} target="_blank" rel="noopener noreferrer">
-                {job.source}
+              <a
+                className="td-link td-job-admin-url"
+                href={job.sourceUrl || job.url}
+                target="_blank"
+                rel="noopener"
+              >
+                Source: {job.source}
               </a>
-              <p className="td-meta">Expires {formatDate(job.expiresAt)}</p>
+              <p className="td-meta">
+                Posted {formatDate(job.publishedAt || job.createdAt)} · Expires {formatDate(job.expiresAt)}
+              </p>
             </div>
             <button
               className="td-btn td-btn--ghost td-btn--compact"

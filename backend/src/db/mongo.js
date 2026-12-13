@@ -191,6 +191,7 @@ async function ensureMongoIndexes(database) {
     database.collection('jobs').createIndexes([
       { key: { expiresAt: 1 }, expireAfterSeconds: 0, name: 'jobs_expires_at_ttl' },
       { key: { createdAt: -1 }, name: 'jobs_created_at' },
+      { key: { publishedAt: -1, createdAt: -1 }, name: 'jobs_published_created' },
     ]),
   ])
 }

@@ -555,6 +555,15 @@
   resize: vertical;
 }
 
+.td-job-word-count {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+}
+
+.td-job-form .td-job-category-input {
+  max-width: 320px;
+}
+
 .td-jobs-list-head {
   margin-top: 20px;
 }

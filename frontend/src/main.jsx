@@ -18,7 +18,9 @@ createRoot(document.getElementById('root')).render(
       <AnalyticsRouteTracker />
       <AuthProvider>
         <Routes>
-          <Route path="/" element={<App />} />
+          <Route path="/" element={<Jobs />} />
+          <Route path="/course" element={<App />} />
+          <Route path="/institute" element={<Navigate to="/course" replace />} />
           <Route path="/register" element={<Register />} />
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/get-admission" element={<GetAdmission />} />

@@ -932,7 +932,7 @@ export default function App() {
       <SEOHead
         title="Pranav One Institute — #1 TallyPrime &amp; Computer Course in Patna | 100% Placement"
         description="Join Pranav One Institute at 206 Verma Center, Boring Road Chauraha, Patna. Best TallyPrime, GST &amp; Computer Course in Patna with 100% job placement support. Admission form open — Register for ₹499."
-        canonical="https://pranavone.in/"
+        canonical="https://pranavone.in/course"
       />
       <div className="site-header" ref={siteHeaderRef}>
         <div className="top-bar">
@@ -1580,7 +1580,7 @@ export default function App() {
               <ul className="footer-list">
                 <li><a href="#about">About us</a></li>
                 <li><a href="#faq">Frequently asked questions</a></li>
-                <li><Link to="/jobs">Job opportunities</Link></li>
+                <li><Link to="/">Job opportunities</Link></li>
                 <li>
                   <a href="/course-brochure.html" target="_blank" rel="noopener noreferrer">
                     Course brochure
