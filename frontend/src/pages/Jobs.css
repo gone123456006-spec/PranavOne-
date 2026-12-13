@@ -1779,6 +1779,12 @@
   .jobs-google-consent-content > p {
     font-size: 11.5px;
   }
+
+  .jobs-page input:not([type='checkbox']):not([type='radio']),
+  .jobs-page select,
+  .jobs-page textarea {
+    font-size: 16px;
+  }
 }
 
 @media (max-width: 380px) {
