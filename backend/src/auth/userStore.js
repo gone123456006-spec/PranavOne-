@@ -81,6 +81,7 @@ function mapUser(doc) {
     email: doc.email,
     name: doc.name,
     phone: doc.phone,
+    picture: doc.picture || null,
     location: doc.location || null,
     emailVerified: Boolean(doc.emailVerified),
     provider: doc.provider || 'local',
@@ -221,8 +222,8 @@ export async function ensureTenantForUser(user) {
         name: name || existing?.name || null,
         phone: phone || existing?.phone || null,
         location: location || existing?.location || null,
-        provider: 'local',
-        emailVerified: true,
+        provider: user.provider || 'local',
+        emailVerified: Boolean(user.emailVerified || existing?.emailVerified),
         status: 'active',
         updatedAt: now,
       },
@@ -392,6 +393,145 @@ export async function registerUser({ name, email, phone, location }) {
     created: true,
     subscription: mapSubscription(null),
   }
+}
+
+export async function signInWithGoogle({ uid, email, name, picture }) {
+  assertMongoAuth()
+  const firebaseUid = String(uid || '').trim()
+  const cleanEmail = normalizeEmail(email)
+  if (
+    !firebaseUid ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+  ) {
+    const error = new Error('Google did not provide a valid account.')
+    error.status = 400
+    throw error
+  }
+
+  const cleanName = sanitizeName(name) || cleanEmail.split('@')[0]
+  const cleanPicture = String(picture || '').trim().slice(0, 2048) || null
+  let existing = await col('users').findOne({ firebaseUid })
+  const emailOwner = await findUserByEmail(cleanEmail)
+  if (existing && emailOwner && String(existing._id) !== String(emailOwner._id)) {
+    const error = new Error(
+      'This Gmail is linked to a different account. Please contact support.',
+    )
+    error.status = 409
+    throw error
+  }
+  existing ||= emailOwner
+
+  if (existing?.status === 'disabled') {
+    const error = new Error('This account is unavailable. Please contact support.')
+    error.status = 403
+    throw error
+  }
+  if (existing?.firebaseUid && existing.firebaseUid !== firebaseUid) {
+    const error = new Error(
+      'This Gmail is linked to a different account. Please contact support.',
+    )
+    error.status = 409
+    throw error
+  }
+
+  const now = new Date()
+  let userId
+  if (existing) {
+    userId = String(existing._id)
+    await col('users').updateOne(
+      { _id: userId },
+      {
+        $set: {
+          email: cleanEmail,
+          name: cleanName || existing.name,
+          picture: cleanPicture || existing.picture || null,
+          firebaseUid,
+          provider: 'google',
+          emailVerified: true,
+          lastLoginAt: now,
+          updatedAt: now,
+        },
+      },
+    )
+  } else {
+    userId = newUserId()
+    try {
+      await col('users').insertOne({
+        _id: userId,
+        email: cleanEmail,
+        passwordHash: null,
+        name: cleanName,
+        phone: null,
+        location: null,
+        picture: cleanPicture,
+        firebaseUid,
+        emailVerified: true,
+        provider: 'google',
+        status: 'active',
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastLoginAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+    } catch (error) {
+      if (error?.code !== 11000) throw error
+      existing = await col('users').findOne({
+        $or: [{ email: cleanEmail }, { firebaseUid }],
+      })
+      if (!existing) throw error
+      if (existing.firebaseUid && existing.firebaseUid !== firebaseUid) {
+        const conflict = new Error(
+          'This Gmail is linked to a different account. Please contact support.',
+        )
+        conflict.status = 409
+        throw conflict
+      }
+      userId = String(existing._id)
+      if (existing.status === 'disabled') {
+        const disabled = new Error(
+          'This account is unavailable. Please contact support.',
+        )
+        disabled.status = 403
+        throw disabled
+      }
+      await col('users').updateOne(
+        { _id: userId },
+        {
+          $set: {
+            firebaseUid,
+            provider: 'google',
+            emailVerified: true,
+            lastLoginAt: now,
+            updatedAt: now,
+          },
+        },
+      )
+    }
+  }
+
+  await col('subscriptions').updateOne(
+    { userId },
+    {
+      $setOnInsert: {
+        _id: randomUUID(),
+        userId,
+        plan: null,
+        status: 'none',
+        expiresAt: null,
+        activatedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+    },
+    { upsert: true },
+  )
+
+  const user = mapUser(await findUserById(userId))
+  const tenantId = await ensureTenantForUser(user)
+  const subscription = await getSubscriptionByUserId(userId)
+  if (!existing) void addWebsiteLead(user).catch(() => undefined)
+  return { user, tenantId, created: !existing, subscription }
 }
 
 export async function issueTokenPair(user, meta = {}) {

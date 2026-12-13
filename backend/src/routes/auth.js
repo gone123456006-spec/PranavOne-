@@ -10,6 +10,7 @@ import {
   revokeRefreshToken,
   rotateRefreshToken,
   signInWithDetails,
+  signInWithGoogle,
   updateUserProfile,
 } from '../auth/userStore.js'
 import {
@@ -17,6 +18,7 @@ import {
   linkVisitorToTenant,
   recordUserLoginSession,
 } from '../db/analyticsStore.js'
+import { verifyFirebaseIdToken } from '../firebaseAdmin.js'
 import { isMongoEnabled } from '../db/mongo.js'
 
 export const authRouter = Router()
@@ -35,7 +37,7 @@ function userFacingAuthError(error, fallback = 'Something went wrong. Please try
 
   // Keep intentional auth guidance messages
   if (
-    /No account found|already (exists|registered)|Please Sign (In|Up)|valid email|valid 10-digit|full name|Mobile number|Gmail and mobile|do not match/i.test(
+    /No account found|already (exists|registered)|Please Sign (In|Up)|valid email|valid 10-digit|full name|Mobile number|Gmail and mobile|do not match|Google sign-in is currently unavailable|Google sign-in token is invalid|Missing Google sign-in token|Google did not provide a valid account|linked to a different account|account is unavailable/i.test(
       raw,
     )
   ) {
@@ -84,6 +86,7 @@ function publicUser(user, tenantId, subscription) {
     email: user.email,
     name: user.name,
     phone: user.phone,
+    picture: user.picture || null,
     location: user.location || null,
     emailVerified: Boolean(user.emailVerified),
     provider: user.provider || 'local',
@@ -98,13 +101,14 @@ function publicUser(user, tenantId, subscription) {
 authRouter.get('/status', (_req, res) => {
   res.json({
     configured: true,
-    provider: 'name-email-phone',
+    provider: 'firebase-google+name-email-phone',
     passwordRequired: false,
     passwordAuth: false,
     database: isMongoEnabled() ? 'mongodb' : 'none',
     modes: {
       signUp: 'name + gmail + mobile (create account)',
       signIn: 'gmail + mobile (existing account)',
+      googleSignIn: 'Firebase Google account',
     },
     accessTokenTtl: process.env.ACCESS_TOKEN_TTL || '15m',
     isolation: 'per-user-database',
@@ -169,6 +173,29 @@ authRouter.post('/register', authRateLimit(), (req, res) =>
 /** POST /api/auth/login — Sign In (Gmail + mobile only) */
 authRouter.post('/login', authRateLimit(), (req, res) =>
   completeAuth(req, res, loginWithEmailPhone),
+)
+
+/** POST /api/auth/google — verify Firebase Google identity and issue app session */
+authRouter.post('/google', authRateLimit(), (req, res) =>
+  completeAuth(req, res, async () => {
+    const identity = await verifyFirebaseIdToken(req.body?.idToken)
+    if (
+      identity.firebase?.sign_in_provider !== 'google.com' ||
+      identity.email_verified !== true
+    ) {
+      const error = new Error(
+        'Please use a verified Google account to sign in.',
+      )
+      error.status = 401
+      throw error
+    }
+    return signInWithGoogle({
+      uid: identity.uid,
+      email: identity.email,
+      name: identity.name,
+      picture: identity.picture,
+    })
+  }),
 )
 
 /** POST /api/auth/continue — simple create-or-sign-in (name optional if account exists) */
@@ -263,6 +290,7 @@ authRouter.get('/me', requireAuth, async (req, res) => {
           email: req.auth.email,
           name: req.auth.name,
           phone: req.auth.phone,
+          picture: req.auth.picture,
           emailVerified: req.auth.emailVerified,
           provider: req.auth.provider,
           status: 'active',
