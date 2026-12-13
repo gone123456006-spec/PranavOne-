@@ -1060,6 +1060,12 @@
   color: #fff;
 }
 
+.hero-cta--jobs {
+  background: #135e50;
+  color: #fff;
+  text-decoration: none;
+}
+
 .hero-cta:hover {
   filter: brightness(0.97);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
@@ -1163,43 +1169,6 @@
   font-size: 14px;
   line-height: 1.5;
   color: #5f6b70;
-}
-
-.google-signin-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  margin: 0 0 14px;
-  border: 1px solid #d5dadd;
-  border-radius: 10px;
-  background: #fff;
-  color: #263238;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.google-signin-btn svg {
-  width: 20px;
-  height: 20px;
-}
-
-.google-signin-btn:hover:not(:disabled) {
-  background: #f7f9fa;
-}
-
-.google-signin-btn:focus-visible {
-  outline: 2px solid #1f2a2e;
-  outline-offset: 2px;
-}
-
-.google-signin-btn:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
 }
 
 .join-form {

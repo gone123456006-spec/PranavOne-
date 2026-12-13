@@ -1,13 +1,11 @@
 /**
  * API base URL helper.
  * - Local dev: empty base → /api goes through the Vite proxy to the local backend
- * - Production build: VITE_API_BASE_URL if set, otherwise the Render API below
+ * - Production build: use the same-origin Vercel API rewrite so auth cookies stay first-party
  */
-const PRODUCTION_API_URL = 'https://pranavone-api.onrender.com'
-
-const RAW_BASE =
-  String(import.meta.env.VITE_API_BASE_URL || '').trim() ||
-  (import.meta.env.PROD ? PRODUCTION_API_URL : '')
+const RAW_BASE = import.meta.env.PROD
+  ? ''
+  : String(import.meta.env.VITE_API_BASE_URL || '').trim()
 
 export function getApiBaseUrl() {
   return RAW_BASE.replace(/\/$/, '')

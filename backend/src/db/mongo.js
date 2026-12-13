@@ -146,6 +146,21 @@ async function ensureMongoIndexes(database) {
       { key: { userId: 1 }, unique: true, name: 'subscriptions_user_unique' },
       { key: { status: 1 }, name: 'subscriptions_status' },
     ]),
+    database.collection('job_unlocks').createIndexes([
+      { key: { userId: 1 }, unique: true, name: 'job_unlocks_user_unique' },
+      {
+        key: { razorpayOrderId: 1 },
+        unique: true,
+        name: 'job_unlocks_razorpay_order_unique',
+      },
+      {
+        key: { razorpayPaymentId: 1 },
+        unique: true,
+        sparse: true,
+        name: 'job_unlocks_razorpay_payment_unique',
+      },
+      { key: { status: 1 }, name: 'job_unlocks_status' },
+    ]),
     database.collection('profiles').createIndexes([
       { key: { tenantId: 1 }, unique: true, name: 'profiles_tenant_unique' },
       { key: { email: 1 }, name: 'profiles_email' },
@@ -192,6 +207,26 @@ async function ensureMongoIndexes(database) {
       { key: { expiresAt: 1 }, expireAfterSeconds: 0, name: 'jobs_expires_at_ttl' },
       { key: { createdAt: -1 }, name: 'jobs_created_at' },
       { key: { publishedAt: -1, createdAt: -1 }, name: 'jobs_published_created' },
+    ]),
+    database.collection('saved_jobs').createIndexes([
+      {
+        key: { userId: 1, jobId: 1 },
+        unique: true,
+        name: 'saved_jobs_user_job_unique',
+      },
+      { key: { userId: 1, createdAt: -1 }, name: 'saved_jobs_user_created' },
+    ]),
+    database.collection('job_applications').createIndexes([
+      {
+        key: { userId: 1, jobId: 1 },
+        unique: true,
+        name: 'job_applications_user_job_unique',
+      },
+      {
+        key: { createdAt: 1 },
+        expireAfterSeconds: 90 * 24 * 60 * 60,
+        name: 'job_applications_created_ttl',
+      },
     ]),
   ])
 }

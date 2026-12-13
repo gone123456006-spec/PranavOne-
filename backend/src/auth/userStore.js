@@ -42,35 +42,6 @@ function sanitizeLocation(location) {
   return clean || null
 }
 
-function validateEmailPhone({ email, phone }) {
-  const cleanEmail = normalizeEmail(email)
-  const cleanPhone = normalizePhone(phone)
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-    const error = new Error('Please enter a valid email address.')
-    error.status = 400
-    throw error
-  }
-  if (!cleanPhone || cleanPhone.length !== 10) {
-    const error = new Error('Please enter a valid 10-digit mobile number.')
-    error.status = 400
-    throw error
-  }
-
-  return { cleanEmail, cleanPhone }
-}
-
-function validateIdentity({ name, email, phone }) {
-  const cleanName = sanitizeName(name)
-  const { cleanEmail, cleanPhone } = validateEmailPhone({ email, phone })
-  if (!cleanName || cleanName.length < 2) {
-    const error = new Error('Please enter your full name.')
-    error.status = 400
-    throw error
-  }
-  return { cleanName, cleanEmail, cleanPhone }
-}
-
 function mapUser(doc) {
   if (!doc) return null
   const id = String(doc._id || doc.id)
@@ -242,159 +213,6 @@ export async function ensureTenantForUser(user) {
   return id
 }
 
-export async function loginWithEmailPhone({ email, phone, location }) {
-  assertMongoAuth()
-  const { cleanEmail, cleanPhone } = validateEmailPhone({ email, phone })
-  const cleanLocation = sanitizeLocation(location)
-
-  const existing = await findUserByEmail(cleanEmail)
-  if (!existing || existing.status === 'disabled') {
-    const error = new Error('No account found. Please Sign Up.')
-    error.status = 404
-    throw error
-  }
-
-  const storedPhone = normalizePhone(existing.phone)
-  if (!storedPhone || storedPhone !== cleanPhone) {
-    const error = new Error(
-      'Gmail and mobile do not match. Use the same Gmail and 10-digit number you signed up with.',
-    )
-    error.status = 401
-    throw error
-  }
-
-  const userId = String(existing._id)
-  const now = new Date()
-  void col('users')
-    .updateOne(
-      { _id: userId },
-      {
-        $set: {
-          failedLoginAttempts: 0,
-          lockedUntil: null,
-          lastLoginAt: now,
-          updatedAt: now,
-          ...(cleanLocation ? { location: cleanLocation } : {}),
-        },
-      },
-    )
-    .catch(() => undefined)
-
-  const user = mapUser({
-    ...existing,
-    ...(cleanLocation ? { location: cleanLocation } : {}),
-    lastLoginAt: now,
-    updatedAt: now,
-  })
-  const tenantId = `uid_${user.id}`
-  const subscription = await getSubscriptionByUserId(user.id)
-  void ensureTenantForUser(user).catch(() => undefined)
-
-  return { user, tenantId, created: false, subscription }
-}
-
-export async function registerUser({ name, email, phone, location }) {
-  assertMongoAuth()
-  const { cleanName, cleanEmail, cleanPhone } = validateIdentity({
-    name,
-    email,
-    phone,
-  })
-  const cleanLocation = sanitizeLocation(location)
-
-  const existingEmail = await findUserByEmail(cleanEmail)
-  if (existingEmail) {
-    const error = new Error(
-      'This Gmail is already registered. Please Sign In.',
-    )
-    error.status = 409
-    throw error
-  }
-
-  const existingPhone = await findUserByPhone(cleanPhone)
-  if (existingPhone) {
-    const error = new Error(
-      'This mobile number is already registered. Please Sign In.',
-    )
-    error.status = 409
-    throw error
-  }
-
-  const userId = newUserId()
-  const now = new Date()
-  try {
-    await Promise.all([
-      col('users').insertOne({
-        _id: userId,
-        email: cleanEmail,
-        passwordHash: null,
-        name: cleanName,
-        phone: cleanPhone,
-        location: cleanLocation,
-        emailVerified: false,
-        provider: 'local',
-        status: 'active',
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-        lastLoginAt: null,
-        createdAt: now,
-        updatedAt: now,
-      }),
-      col('subscriptions').insertOne({
-        _id: randomUUID(),
-        userId,
-        plan: null,
-        status: 'none',
-        expiresAt: null,
-        activatedAt: null,
-        createdAt: now,
-        updatedAt: now,
-      }),
-    ])
-  } catch (error) {
-    if (error?.code === 11000) {
-      const key = JSON.stringify(error.keyPattern || error.keyValue || {})
-      if (/phone/i.test(key)) {
-        const err = new Error(
-          'This mobile number is already registered. Please Sign In.',
-        )
-        err.status = 409
-        throw err
-      }
-      const err = new Error(
-        'This Gmail is already registered. Please Sign In.',
-      )
-      err.status = 409
-      throw err
-    }
-    throw error
-  }
-
-  const user = mapUser({
-    _id: userId,
-    email: cleanEmail,
-    name: cleanName,
-    phone: cleanPhone,
-    location: cleanLocation,
-    emailVerified: false,
-    provider: 'local',
-    status: 'active',
-    createdAt: now,
-    updatedAt: now,
-    lastLoginAt: null,
-  })
-  const tenantId = `uid_${user.id}`
-  void ensureTenantForUser(user).catch(() => undefined)
-  void addWebsiteLead(user).catch(() => undefined)
-
-  return {
-    user,
-    tenantId,
-    created: true,
-    subscription: mapSubscription(null),
-  }
-}
-
 export async function signInWithGoogle({ uid, email, name, picture }) {
   assertMongoAuth()
   const firebaseUid = String(uid || '').trim()
@@ -536,6 +354,11 @@ export async function signInWithGoogle({ uid, email, name, picture }) {
 
 export async function issueTokenPair(user, meta = {}) {
   assertMongoAuth()
+  if (user.provider !== 'google' || user.emailVerified !== true) {
+    const error = new Error('A verified Google account is required.')
+    error.status = 403
+    throw error
+  }
   const refreshRaw = createRefreshTokenRaw()
   const tokenHash = hashToken(refreshRaw)
   const expiresAt = refreshExpiryDate()
@@ -564,23 +387,34 @@ export async function issueTokenPair(user, meta = {}) {
   }
 }
 
-export async function rotateRefreshToken(refreshToken, meta = {}) {
+export async function rotateRefreshToken(refreshToken, meta = {}, identity = {}) {
   assertMongoAuth()
   const tokenHash = hashToken(refreshToken)
-  const row = await col('refresh_tokens').findOne({ tokenHash })
-  if (!row || row.revokedAt || new Date(row.expiresAt) <= new Date()) {
+  const now = new Date()
+  const row = await col('refresh_tokens').findOneAndUpdate(
+    {
+      tokenHash,
+      revokedAt: null,
+      expiresAt: { $gt: now },
+    },
+    { $set: { revokedAt: now } },
+    { returnDocument: 'before' },
+  )
+  if (!row) {
     const error = new Error('Session expired. Please sign in again.')
     error.status = 401
     throw error
   }
 
-  await col('refresh_tokens').updateOne(
-    { _id: row._id },
-    { $set: { revokedAt: new Date() } },
-  )
-
   const userRow = await findUserById(row.userId)
-  if (!userRow || userRow.status === 'disabled') {
+  if (
+    !userRow ||
+    userRow.status === 'disabled' ||
+    userRow.provider !== 'google' ||
+    userRow.emailVerified !== true ||
+    userRow.firebaseUid !== identity.uid ||
+    normalizeEmail(userRow.email) !== normalizeEmail(identity.email)
+  ) {
     const error = new Error('Session expired. Please sign in again.')
     error.status = 401
     throw error
@@ -612,23 +446,40 @@ export async function revokeAllRefreshTokensForUser(userId) {
 export async function updateUserProfile(userId, patch = {}) {
   assertMongoAuth()
   const updates = { updatedAt: new Date() }
-  if (patch.name != null) updates.name = sanitizeName(patch.name)
-  if (patch.phone != null) updates.phone = normalizePhone(patch.phone)
+  if (patch.name != null) {
+    const name = sanitizeName(patch.name)
+    if (name.length < 2) {
+      const error = new Error('Please enter your full name.')
+      error.status = 400
+      throw error
+    }
+    updates.name = name
+  }
+  if (patch.phone != null) {
+    const phone = normalizePhone(patch.phone)
+    if (!phone) {
+      const error = new Error('Please enter a valid 10-digit mobile number.')
+      error.status = 400
+      throw error
+    }
+    const existing = await findUserByPhone(phone)
+    if (existing && String(existing._id) !== String(userId)) {
+      const error = new Error(
+        'This mobile number is already registered. Please use another number.',
+      )
+      error.status = 409
+      throw error
+    }
+    updates.phone = phone
+  }
+  if (patch.location != null) {
+    updates.location = sanitizeLocation(patch.location)
+  }
   await col('users').updateOne({ _id: String(userId) }, { $set: updates })
   const row = await findUserById(userId)
   const user = mapUser(row)
   await ensureTenantForUser(user)
   return user
-}
-
-export async function signInWithDetails({ name, email, phone, location }) {
-  const existing = await findUserByEmail(normalizeEmail(email))
-  if (existing) return loginWithEmailPhone({ email, phone, location })
-  return registerUser({ name, email, phone, location })
-}
-
-export async function authenticateUser(input) {
-  return loginWithEmailPhone(input)
 }
 
 export { mapUser, mapSubscription, normalizeEmail, normalizePhone, sanitizeName }

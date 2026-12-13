@@ -7,6 +7,7 @@ import {
 } from '../auth/userStore.js'
 
 export async function requireAuth(req, res, next) {
+  res.set('Cache-Control', 'no-store')
   try {
     const header = req.headers.authorization || ''
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
@@ -16,7 +17,12 @@ export async function requireAuth(req, res, next) {
 
     const decoded = await verifyAccessToken(token)
     const row = await findUserById(decoded.userId)
-    if (!row || row.status === 'disabled') {
+    if (
+      !row ||
+      row.status === 'disabled' ||
+      row.provider !== 'google' ||
+      row.emailVerified !== true
+    ) {
       return res.status(401).json({ message: 'Please sign in to continue.' })
     }
 
@@ -32,6 +38,7 @@ export async function requireAuth(req, res, next) {
       email: user.email,
       name: user.name,
       phone: user.phone,
+      location: user.location,
       picture: user.picture,
       emailVerified: user.emailVerified,
       provider: user.provider,
@@ -56,7 +63,12 @@ export async function optionalAuth(req, _res, next) {
     }
     const decoded = await verifyAccessToken(token)
     const row = await findUserById(decoded.userId)
-    if (!row || row.status === 'disabled') {
+    if (
+      !row ||
+      row.status === 'disabled' ||
+      row.provider !== 'google' ||
+      row.emailVerified !== true
+    ) {
       req.auth = null
       return next()
     }
@@ -71,6 +83,7 @@ export async function optionalAuth(req, _res, next) {
       email: user.email,
       name: user.name,
       phone: user.phone,
+      location: user.location,
       picture: user.picture,
       emailVerified: user.emailVerified,
       provider: user.provider,

@@ -227,7 +227,7 @@ export default function AdmissionForm({ onClose, variant = 'modal' }) {
                 },
               )
               const verifyData = await verifyRes.json().catch(() => ({}))
-              if (!verifyRes.ok) {
+              if (!verifyRes.ok || verifyData.ok !== true) {
                 throw new Error(verifyData.message || 'Payment verification failed.')
               }
               const payment = isRegistration ? verifyData.registration : verifyData.admission

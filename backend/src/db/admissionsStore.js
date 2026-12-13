@@ -214,7 +214,6 @@ export async function createAdmissionDraft(input, { amountPaise } = {}) {
     status: 'created',
     razorpayOrderId: null,
     razorpayPaymentId: null,
-    razorpaySignature: null,
     paidAt: null,
     createdAt: now,
     updatedAt: now,
@@ -254,29 +253,40 @@ export async function getAdmissionByOrderId(orderId) {
 export async function markAdmissionPaid({
   orderId,
   paymentId,
-  signature,
 }) {
   requireMongo()
   const now = new Date()
   const existing = await col('admissions').findOne({ razorpayOrderId: String(orderId) })
-  const admissionNumber =
-    existing?.admissionNumber || (await generateAdmissionNumber())
+  if (!existing) throw httpError(404, 'Admission order not found.')
+  if (existing.status === 'paid') {
+    if (existing.razorpayPaymentId === String(paymentId)) return mapAdmission(existing)
+    throw httpError(409, 'This order was paid with a different payment.')
+  }
+  const admissionNumber = existing.admissionNumber || (await generateAdmissionNumber())
 
   const doc = await col('admissions').findOneAndUpdate(
-    { razorpayOrderId: String(orderId) },
+    { razorpayOrderId: String(orderId), status: { $ne: 'paid' } },
     {
       $set: {
         admissionNumber,
         status: 'paid',
         razorpayPaymentId: String(paymentId),
-        razorpaySignature: String(signature),
         paidAt: now,
         updatedAt: now,
       },
     },
     { returnDocument: 'after' },
   )
-  if (!doc?._id) throw httpError(404, 'Admission order not found.')
+  if (!doc?._id) {
+    const current = await col('admissions').findOne({ razorpayOrderId: String(orderId) })
+    if (current?.status === 'paid' && current.razorpayPaymentId === String(paymentId)) {
+      return mapAdmission(current)
+    }
+    if (current?.status === 'paid') {
+      throw httpError(409, 'This order was paid with a different payment.')
+    }
+    throw httpError(404, 'Admission order not found.')
+  }
   void syncAdmissionToLead(doc).catch(() => undefined)
   return mapAdmission(doc)
 }
@@ -416,7 +426,6 @@ export async function createRegistrationDraft(input, { amountPaise } = {}) {
     type: 'registration',
     razorpayOrderId: null,
     razorpayPaymentId: null,
-    razorpaySignature: null,
     paidAt: null,
     createdAt: now,
     updatedAt: now,
@@ -447,27 +456,40 @@ export async function getRegistrationById(id) {
   return mapRegistration(doc)
 }
 
-export async function markRegistrationPaid({ orderId, paymentId, signature }) {
+export async function markRegistrationPaid({ orderId, paymentId }) {
   requireMongo()
   const now = new Date()
   const existing = await col('registrations').findOne({ razorpayOrderId: String(orderId) })
-  const registrationNumber = existing?.registrationNumber || (await generateRegistrationNumber())
+  if (!existing) throw httpError(404, 'Registration order not found.')
+  if (existing.status === 'paid') {
+    if (existing.razorpayPaymentId === String(paymentId)) return mapRegistration(existing)
+    throw httpError(409, 'This order was paid with a different payment.')
+  }
+  const registrationNumber = existing.registrationNumber || (await generateRegistrationNumber())
 
   const doc = await col('registrations').findOneAndUpdate(
-    { razorpayOrderId: String(orderId) },
+    { razorpayOrderId: String(orderId), status: { $ne: 'paid' } },
     {
       $set: {
         registrationNumber,
         status: 'paid',
         razorpayPaymentId: String(paymentId),
-        razorpaySignature: String(signature),
         paidAt: now,
         updatedAt: now,
       },
     },
     { returnDocument: 'after' },
   )
-  if (!doc?._id) throw httpError(404, 'Registration order not found.')
+  if (!doc?._id) {
+    const current = await col('registrations').findOne({ razorpayOrderId: String(orderId) })
+    if (current?.status === 'paid' && current.razorpayPaymentId === String(paymentId)) {
+      return mapRegistration(current)
+    }
+    if (current?.status === 'paid') {
+      throw httpError(409, 'This order was paid with a different payment.')
+    }
+    throw httpError(404, 'Registration order not found.')
+  }
 
   // Sync to leads
   try {

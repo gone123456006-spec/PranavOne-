@@ -8,6 +8,8 @@ const MAX_SUBTITLE_LENGTH = 500;
 const MIN_SUBTITLE_WORDS = 30;
 const MAX_SUBTITLE_WORDS = 35;
 const MAX_URL_LENGTH = 2048;
+const INDIA_LOCATION_PATTERN =
+  'india|patna|delhi|mumbai|bangalore|bengaluru|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|lucknow|chandigarh|bhopal|indore|surat|kochi';
 const EXTERNAL_SOURCES = {
   jobicy: {
     hostname: 'jobicy.com',
@@ -65,6 +67,13 @@ function normalizeText(value, maxLength) {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLength);
+}
+
+function normalizeApplicationEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase();
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ? email
+    : '';
 }
 
 function countWords(value) {
@@ -215,6 +224,8 @@ export function createJobDocument(input, now = new Date()) {
   const subtitleWordCount = countWords(rawSubtitle);
   const category = normalizeText(input?.category, 80);
   const url = normalizeHttpsUrl(input?.url);
+  const rawApplicationEmail = String(input?.applicationEmail ?? '').trim();
+  const applicationEmail = normalizeApplicationEmail(rawApplicationEmail);
 
   if (
     input?.category !== undefined &&
@@ -245,6 +256,9 @@ export function createJobDocument(input, now = new Date()) {
   if (!url) {
     throw httpError(400, 'Job link must be a valid HTTPS URL.');
   }
+  if (rawApplicationEmail && !applicationEmail) {
+    throw httpError(400, 'Employer application email must be valid.');
+  }
 
   return {
     _id: randomUUID(),
@@ -252,6 +266,7 @@ export function createJobDocument(input, now = new Date()) {
     subtitle,
     url: url.toString(),
     applyUrl: url.toString(),
+    applicationEmail,
     directApply: true,
     source: url.hostname.replace(/^www\./, ''),
     sourceUrl: url.origin,
@@ -284,6 +299,12 @@ export function createExternalJobDocument(provider, input, now = new Date()) {
       : provider === 'himalayas'
         ? normalizeHttpsUrl(input.applicationLink) || url
         : url;
+  const applicationEmail = normalizeApplicationEmail(
+    input.applicationEmail ??
+        input.application_email ??
+        input.applyEmail ??
+        input.apply_email,
+  );
   const publishedAt = getExternalPublicationDate(provider, input);
   const companyName = normalizeText(
     input.companyName ?? input.company ?? input.company_name,
@@ -363,6 +384,7 @@ export function createExternalJobDocument(provider, input, now = new Date()) {
     subtitle,
     url: url.toString(),
     applyUrl: applyUrl.toString(),
+    applicationEmail,
     directApply:
       provider === 'remoteok' &&
       applyUrl.hostname !== 'remoteok.com' &&
@@ -392,6 +414,7 @@ export function toJob(document) {
     url: document.url,
     applyUrl: document.applyUrl ?? document.url,
     directApply: document.directApply ?? false,
+    platformApply: Boolean(document.applicationEmail),
     source: document.source,
     sourceUrl: document.sourceUrl,
     provider: document.provider ?? 'admin',
@@ -469,6 +492,7 @@ export async function listJobs({
   search,
   query,
   category,
+  location,
   page = 1,
   limit,
   pageSize,
@@ -476,6 +500,7 @@ export async function listJobs({
 }) {
   const normalizedSearch = String(search ?? query ?? '').trim().slice(0, 100);
   const normalizedCategory = String(category ?? '').trim().slice(0, 80);
+  const normalizedLocation = String(location ?? '').trim().slice(0, 100);
   const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
   const safeLimit = Math.min(
     100,
@@ -498,7 +523,12 @@ export async function listJobs({
       { category: searchRegex },
     ];
   }
-
+  if (normalizedLocation) {
+    const locationPattern = normalizedLocation.toLowerCase() === 'india'
+      ? INDIA_LOCATION_PATTERN
+      : normalizedLocation.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.location = new RegExp(locationPattern, 'i');
+  }
   const jobsCollection = collection();
   const escapedCategory = normalizedCategory.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const categoryFilter = normalizedCategory
@@ -540,8 +570,7 @@ export async function listJobs({
                   {
                     $regexMatch: {
                       input: { $ifNull: ['$location', ''] },
-                      regex:
-                        'india|patna|delhi|mumbai|bangalore|bengaluru|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|lucknow|chandigarh|bhopal|indore|surat|kochi',
+                      regex: INDIA_LOCATION_PATTERN,
                       options: 'i',
                     },
                   },
@@ -588,12 +617,26 @@ export async function listJobs({
   };
 }
 
+export async function getJobById(id, now = new Date()) {
+  if (!isValidJobId(id)) return null
+  const document = await collection().findOne({
+    _id: id,
+    expiresAt: { $gt: now },
+    suppressed: { $ne: true },
+  })
+  return document
+    ? { ...toJob(document), applicationEmail: document.applicationEmail || '' }
+    : null
+}
+
+export function isValidJobId(id) {
+  return typeof id === 'string' &&
+    (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ||
+      /^(jobicy|remoteok|remotive|arbeitnow|himalayas):[a-zA-Z0-9_-]+$/.test(id))
+}
+
 export async function deleteJob(id) {
-  if (
-    typeof id !== 'string' ||
-    (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) &&
-      !/^(jobicy|remoteok|remotive|arbeitnow|himalayas):[a-zA-Z0-9_-]+$/.test(id))
-  ) {
+  if (!isValidJobId(id)) {
     throw httpError(400, 'Invalid job ID.');
   }
 

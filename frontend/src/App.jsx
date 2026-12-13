@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react'
 import { useAuth, getAccessToken } from './context/AuthContext.jsx'
 import { apiUrl } from './lib/api.js'
+import { COURSE_PAGE_SCHEMAS } from './lib/seoSchemas.js'
 import SEOHead from './components/SEOHead.jsx'
 import './App.css'
 
@@ -458,7 +459,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'How do I join?',
-    a: 'Click “Join Now”, sign up with your name, Gmail and mobile number, or fill the Admission Form or Registration Form (₹499) online. Our team at 206 Verma Center, Boring Road Chauraha, Patna will guide you with the next batch schedule.',
+    a: 'Click “Join Now” and continue with the verified Google account for your Gmail. For course admission or registration, complete the corresponding online form and our team at 206 Verma Center, Boring Road Chauraha, Patna will guide you with the next batch schedule.',
   },
   {
     q: 'Which is the best Tally institute in Patna with placement?',
@@ -474,6 +475,19 @@ const FAQ_ITEMS = [
   },
 ]
 
+const COURSE_FAQ_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: FAQ_ITEMS.slice(0, 5).map(({ q, a }) => ({
+    '@type': 'Question',
+    name: q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: a,
+    },
+  })),
+}
+const COURSE_PAGE_SEO_SCHEMAS = [...COURSE_PAGE_SCHEMAS, COURSE_FAQ_SCHEMA]
 
 function FieldIcon({ filled, children }) {
   if (filled) {
@@ -492,9 +506,8 @@ export default function App() {
   const {
     user,
     signingIn,
-    signInWithDetails,
     signInWithGoogle,
-    isFirebaseConfigured,
+    updateProfile,
     signOut,
     refreshProfile,
   } = useAuth()
@@ -826,7 +839,7 @@ export default function App() {
       return
     }
 
-    // Always open Sign Up first; user can switch via “Sign In” link
+    // Collect contact details before verifying the Google account.
     setJoinStep('details')
     setStatus('idle')
     setSubmitted(null)
@@ -858,25 +871,6 @@ export default function App() {
     setJoinStep(subscriptionActive ? 'success' : 'details')
     setStatus(subscriptionActive ? 'success' : 'idle')
     setMessage('')
-  }
-
-  async function handleGoogleSignIn() {
-    setStatus('loading')
-    setMessage('')
-    try {
-      const activeUser = await signInWithGoogle()
-      const paid =
-        activeUser.subscription?.status === 'active' &&
-        activeUser.subscription?.plan === 'lifetime'
-      finishAuthAndHidePopup({
-        paid,
-        activeUser,
-        digits: activeUser.phone || '',
-      })
-    } catch (err) {
-      setStatus('error')
-      setMessage(err.message || 'Could not continue with Google.')
-    }
   }
 
   async function handleDetailsNext(event) {
@@ -922,10 +916,27 @@ export default function App() {
     try {
       let activeUser = user
       if (!activeUser) {
-        setMessage('Submitting…')
-        activeUser = await signInWithDetails({
+        setMessage('Continue with your verified Google account…')
+        activeUser = await signInWithGoogle()
+      }
+
+      if (
+        !activeUser.emailVerified ||
+        activeUser.provider !== 'google' ||
+        activeUser.email?.trim().toLowerCase() !== email.trim().toLowerCase()
+      ) {
+        throw new Error(
+          'Please enter the Gmail address for the verified Google account you selected.',
+        )
+      }
+
+      if (
+        activeUser.name !== name.trim() ||
+        activeUser.phone !== digits ||
+        activeUser.location !== location.trim()
+      ) {
+        activeUser = await updateProfile({
           name: name.trim(),
-          email: email.trim(),
           phone: digits,
           location: location.trim(),
         })
@@ -956,9 +967,10 @@ export default function App() {
   return (
     <div className="page">
       <SEOHead
-        title="Pranav One Institute — #1 TallyPrime &amp; Computer Course in Patna | 100% Placement"
-        description="Join Pranav One Institute at 206 Verma Center, Boring Road Chauraha, Patna. Best TallyPrime, GST &amp; Computer Course in Patna with 100% job placement support. Admission form open — Register for ₹499."
+        title="Pranav One | Offline Tally Coaching in Patna"
+        description="Learn TallyPrime, GST, accounting and computer skills through classroom coaching at 206 Verma Center, Boring Road, Patna. Online learning is available too."
         canonical="https://pranavone.in/course"
+        jsonLd={COURSE_PAGE_SEO_SCHEMAS}
       />
       <div className="site-header" ref={siteHeaderRef}>
         <div className="top-bar">
@@ -1162,12 +1174,12 @@ export default function App() {
           <div className="hero-copy">
             <h1 id="hero-title">
               <span className="hero-title-line">Learn Tally + Computer.</span>{' '}
-              <span className="hero-title-line">Get Placed.</span>
+              <span className="hero-title-line">Get Job-Ready.</span>
             </h1>
 
             <p className="hero-support">
-              Master TallyPrime, GST and essential computer skills with 100%
-              placement opportunities.
+              Join offline classroom TallyPrime coaching in Patna or learn online.
+              Build practical GST, accounting and computer skills with career support.
             </p>
 
             <div className="hero-points-wrap">
@@ -1228,6 +1240,9 @@ export default function App() {
             </div>
 
             <div className="hero-cta-row">
+              <Link className="hero-cta hero-cta--jobs" to="/">
+                Back to Jobs
+              </Link>
               <button
                 className="hero-cta hero-cta--admission"
                 type="button"
@@ -1701,25 +1716,8 @@ export default function App() {
                     Get Started
                   </h2>
                   <p className="join-sub">
-                    Enter your name, mobile number, Gmail and location.
+                    Enter your contact details, then continue with the verified Google account for this Gmail.
                   </p>
-
-                  {isFirebaseConfigured ? (
-                    <button
-                      className="google-signin-btn"
-                      type="button"
-                      onClick={handleGoogleSignIn}
-                      disabled={status === 'loading' || signingIn}
-                    >
-                      <svg viewBox="0 0 48 48" aria-hidden="true">
-                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
-                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 38.1 46.98 31.9 46.98 24.55Z" />
-                        <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.54 2.56 10.78l7.97-6.19Z" />
-                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.44-4.89 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" />
-                      </svg>
-                      {signingIn ? 'Please wait…' : 'Continue with Google'}
-                    </button>
-                  ) : null}
 
                   <form
                     className="join-form"
@@ -1825,7 +1823,7 @@ export default function App() {
                     >
                       {status === 'loading' || signingIn
                         ? 'Please wait…'
-                        : 'Submit'}
+                        : 'Continue with Google'}
                     </button>
 
                     <label className="consent consent--compact">

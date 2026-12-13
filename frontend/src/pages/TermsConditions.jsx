@@ -53,6 +53,15 @@ export default function TermsConditions() {
           Each plan provides premium features according to the selected
           membership tier (Gold, Platinum, or Black).
         </p>
+        <p>
+          Job application access is a separate one-time payment of ₹299 INR.
+          The first three job listings on the first results page are free to
+          apply to; a successful payment unlocks application access for other
+          listings permanently for that account. Listings with an employer
+          application email can be submitted through Pranav One; other listings
+          use their original application link. This job-access payment does not
+          renew.
+        </p>
 
         <h2>2. Billing and Payment</h2>
         <ul>
@@ -200,6 +209,15 @@ export default function TermsConditions() {
           Your personal information is handled in accordance with our Privacy
           Policy. Payment information is processed securely by authorized payment
           providers and is not stored by us unless explicitly stated.
+        </p>
+        <p>
+          If you submit a job application on Pranav One, your contact details,
+          resume link, and cover note are emailed to the employer address
+          configured for that listing. We temporarily store the submission to
+          deliver it and prevent duplicates. After successful delivery, the
+          personal details are removed; the delivery record is retained for up
+          to 90 days. Failed submissions may be retained for up to 90 days so
+          you can retry delivery.
         </p>
 
         <h2>14. Limitation of Liability</h2>

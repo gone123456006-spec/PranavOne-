@@ -86,6 +86,32 @@ export async function createRazorpayRegistrationOrder({ receipt, notes = {} }) {
   return order
 }
 
+export async function createRazorpayJobsOrder({ userId }) {
+  const client = getClient()
+  return client.orders.create({
+    amount: 29900,
+    currency: 'INR',
+    receipt: `job-${crypto.randomUUID()}`.slice(0, 40),
+    notes: {
+      product: 'job-application-access',
+      user_id: String(userId),
+    },
+  })
+}
+
+export async function fetchRazorpayPayment(paymentId) {
+  return getClient().payments.fetch(String(paymentId))
+}
+
+export function isRazorpayPaymentForOrder(payment, { orderId, amountPaise }) {
+  return Boolean(
+    payment &&
+      payment.order_id === orderId &&
+      Number(payment.amount) === Number(amountPaise) &&
+      payment.currency === 'INR',
+  )
+}
+
 export function verifyRazorpaySignature({ orderId, paymentId, signature }) {
   if (!isRazorpayConfigured()) {
     throw httpError(

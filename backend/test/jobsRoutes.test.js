@@ -24,6 +24,18 @@ test('public jobs endpoint serves cached external listings without MongoDB', asy
     pubDate: publishedAt.toISOString(),
     url: 'https://jobicy.com/jobs/1001-apac-accounts-assistant',
   }
+  const olderJobicyJobs = [1002, 1003].map((id, index) => {
+    const title = `APAC Billing Clerk ${index + 1}`
+    return {
+      id,
+      jobTitle: title,
+      jobExcerpt: 'Support remote accounting operations.',
+      jobGeo: 'APAC',
+      jobIndustry: ['Accounting & Finance'],
+      pubDate: new Date(publishedAt.getTime() - (index + 1) * 60 * 60 * 1000).toISOString(),
+      url: `https://jobicy.com/jobs/${id}-apac-billing-clerk`,
+    }
+  })
   const remoteOkJob = {
     id: '2001',
     position: 'Worldwide Billing Executive',
@@ -38,22 +50,33 @@ test('public jobs endpoint serves cached external listings without MongoDB', asy
       headers: { 'Content-Type': 'application/json' },
     })
 
-  globalThis.fetch = async (input, options) => {
+  globalThis.fetch = async (input) => {
     const url = new URL(input)
     if (url.hostname === 'jobicy.com' && url.pathname === '/api/jobs/status') {
-      return jsonResponse({ jobs: [{ id: 1001, status: 'active' }] })
+      return jsonResponse({
+        jobs: [1001, 1002, 1003].map((id) => ({ id, status: 'active' })),
+      })
     }
     if (url.hostname === 'jobicy.com' && url.pathname === '/api/jobs') {
       return jsonResponse({
         success: true,
-        jobs: [jobicyJob],
+        jobs: [jobicyJob, ...olderJobicyJobs],
         nextCursor: null,
       })
     }
     if (url.hostname === 'remoteok.com' && url.pathname === '/api') {
       return jsonResponse([{ legal: 'API terms' }, remoteOkJob])
     }
-    return originalFetch(input, options)
+    if (url.hostname === 'remotive.com') {
+      return jsonResponse({ jobs: [] })
+    }
+    if (url.hostname === 'www.arbeitnow.com') {
+      return jsonResponse({ data: [] })
+    }
+    if (url.hostname === 'himalayas.app') {
+      return jsonResponse({ jobs: [] })
+    }
+    throw new Error(`Unexpected job-feed request to ${url.hostname}.`)
   }
 
   try {
@@ -62,27 +85,86 @@ test('public jobs endpoint serves cached external listings without MongoDB', asy
 
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('cache-control'), 'no-store')
-    assert.equal(body.total, 2)
-    assert.deepEqual(
-      body.jobs.map((job) => job.source).sort(),
-      ['Jobicy', 'Remote OK'],
-    )
+    assert.equal(body.total, 4)
+    assert.equal(body.jobs.filter((job) => !job.locked).length, 3)
+    assert.equal(body.jobs.filter((job) => job.locked).length, 1)
+    assert.ok(body.jobs.every((job) => job.applicationEmail === undefined))
     assert.ok(body.categories.includes('Accounting & Finance'))
+
+    const filteredLockedJob = await originalFetch(
+      `${baseUrl}/api/jobs?q=${encodeURIComponent('APAC Billing Clerk 2')}`,
+    )
+    const filteredBody = await filteredLockedJob.json()
+    assert.equal(filteredLockedJob.status, 200)
+    assert.equal(filteredBody.jobs.length, 1)
+    assert.equal(filteredBody.jobs[0].locked, true)
+    assert.equal(filteredBody.jobs[0].url, null)
+
+    const locationResponse = await originalFetch(
+      `${baseUrl}/api/jobs?location=India`,
+    )
+    const locationBody = await locationResponse.json()
+    assert.equal(locationResponse.status, 200)
+    assert.equal(locationBody.total, 4)
+    assert.ok(locationBody.jobs.every((job) => job.location.includes('India')))
 
     const categoryResponse = await originalFetch(
       `${baseUrl}/api/jobs?category=${encodeURIComponent('Accounting & Finance')}`,
     )
     const categoryBody = await categoryResponse.json()
     assert.equal(categoryResponse.status, 200)
-    assert.equal(categoryBody.total, 2)
+    assert.equal(categoryBody.total, 4)
   } finally {
     globalThis.fetch = originalFetch
   }
 })
 
-test('admin job management route is mounted behind authentication', async () => {
-  const response = await fetch(`${baseUrl}/api/admin/jobs`)
+test('job admin routes are mounted behind admin authentication', async () => {
+  const responses = await Promise.all([
+    fetch(`${baseUrl}/api/admin/jobs`),
+    fetch(`${baseUrl}/api/admin/job-subscribers`),
+  ])
 
-  assert.notEqual(response.status, 404)
-  assert.ok([401, 503].includes(response.status))
+  for (const response of responses) {
+    assert.notEqual(response.status, 404)
+    assert.ok([401, 503].includes(response.status))
+  }
+})
+
+test('job applications are not exposed through the admin API', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/job-applications`)
+  assert.equal(response.status, 404)
+})
+
+test('saved jobs routes require an authenticated account', async () => {
+  const requests = [
+    fetch(`${baseUrl}/api/jobs/saved`),
+    fetch(`${baseUrl}/api/jobs/saved`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId: 'job-123' }),
+    }),
+    fetch(`${baseUrl}/api/jobs/saved/job-123`, { method: 'DELETE' }),
+  ]
+
+  for (const response of await Promise.all(requests)) {
+    assert.equal(response.status, 401)
+    assert.match((await response.json()).message, /sign in/i)
+  }
+})
+
+test('job application submission requires an authenticated account', async () => {
+  const response = await fetch(`${baseUrl}/api/jobs/applications`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jobId: 'remoteok:12345',
+      name: 'Test Applicant',
+      phone: '9155555555',
+      consent: true,
+    }),
+  })
+
+  assert.equal(response.status, 401)
+  assert.match((await response.json()).message, /sign in/i)
 })

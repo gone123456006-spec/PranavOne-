@@ -53,6 +53,7 @@ profileRouter.patch('/me', requireAuth, async (req, res, next) => {
     const user = await updateUserProfile(req.auth.userId, {
       name: req.body?.name,
       phone: req.body?.phone,
+      location: req.body?.location,
     })
     const subscription = await getSubscriptionByUserId(req.auth.userId)
     return res.json({

@@ -2,6 +2,7 @@ import { getApp, getApps, initializeApp } from 'firebase/app'
 import {
   GoogleAuthProvider,
   getAuth,
+  onAuthStateChanged,
   signInWithPopup,
   signOut,
 } from 'firebase/auth'
@@ -32,6 +33,31 @@ export async function signInWithGooglePopup() {
     throw new Error('Google sign-in is not configured. Please try again later.')
   }
   return signInWithPopup(firebaseAuth, googleProvider)
+}
+
+export async function getCurrentGoogleIdToken(forceRefresh = false) {
+  if (!firebaseAuth) return null
+
+  const user =
+    firebaseAuth.currentUser ||
+    (await new Promise((resolve, reject) => {
+      const unsubscribe = onAuthStateChanged(
+        firebaseAuth,
+        (currentUser) => {
+          unsubscribe()
+          resolve(currentUser)
+        },
+        (error) => {
+          unsubscribe()
+          reject(error)
+        },
+      )
+    }))
+
+  if (!user?.providerData.some(({ providerId }) => providerId === 'google.com')) {
+    return null
+  }
+  return user.getIdToken(forceRefresh)
 }
 
 export async function signOutFromFirebase() {

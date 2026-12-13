@@ -21,12 +21,7 @@ function getBucket(key) {
 /** Max attempts per 15 minutes per IP (and per email when provided). */
 export function authRateLimit({ maxPerIp = 30, maxPerEmail = 10 } = {}) {
   return (req, res, next) => {
-    const ip =
-      String(req.headers['x-forwarded-for'] || '')
-        .split(',')[0]
-        .trim() ||
-      req.ip ||
-      'unknown'
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown'
     const email = String(req.body?.email || '')
       .trim()
       .toLowerCase()

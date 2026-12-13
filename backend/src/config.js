@@ -39,12 +39,14 @@ export function getRuntimeStatus() {
   const database = Boolean(
     String(process.env.MONGODB_URI || process.env.MONGO_URI || '').trim(),
   )
-  const authJwt = Boolean(String(process.env.AUTH_JWT_SECRET || '').trim())
+  const authJwt =
+    new TextEncoder().encode(String(process.env.AUTH_JWT_SECRET || '').trim())
+      .length >= 32
 
   const missing = []
   if (!cors) missing.push('CORS_ORIGIN')
   if (!database) missing.push('MONGODB_URI')
-  if (!authJwt) missing.push('AUTH_JWT_SECRET')
+  if (!authJwt) missing.push('AUTH_JWT_SECRET (minimum 32 bytes)')
 
   return {
     cors,

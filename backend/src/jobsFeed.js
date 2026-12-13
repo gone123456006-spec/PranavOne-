@@ -324,7 +324,6 @@ export function startJobsFeedSync() {
     }
   }
 
-  void runSync()
   syncTimer = setInterval(() => {
     void runSync()
   }, JOBS_FEED_INTERVAL_MS)

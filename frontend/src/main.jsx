@@ -8,9 +8,9 @@ import TermsConditions from './pages/TermsConditions.jsx'
 import RefundPolicy from './pages/RefundPolicy.jsx'
 import GetAdmission from './pages/GetAdmission.jsx'
 import Register from './pages/Register.jsx'
-import Jobs from './pages/Jobs.jsx'
 import AnalyticsRouteTracker from './components/AnalyticsRouteTracker.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
+import LazyJobsRoute from './pages/LazyJobsRoute.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -18,11 +18,18 @@ createRoot(document.getElementById('root')).render(
       <AnalyticsRouteTracker />
       <AuthProvider>
         <Routes>
-          <Route path="/" element={<Jobs />} />
+          <Route
+            path="/"
+            element={<LazyJobsRoute />}
+          />
           <Route path="/course" element={<App />} />
           <Route path="/institute" element={<Navigate to="/course" replace />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/jobs" element={<Jobs />} />
+          <Route
+            path="/jobs"
+            element={<LazyJobsRoute />}
+          />
+          <Route path="/bucket" element={<LazyJobsRoute />} />
           <Route path="/get-admission" element={<GetAdmission />} />
           <Route path="/admission" element={<Navigate to="/get-admission" replace />} />
           <Route path="/terms" element={<TermsConditions />} />

@@ -217,7 +217,7 @@ export default function Register() {
                 },
               )
               const verifyData = await verifyRes.json().catch(() => ({}))
-              if (!verifyRes.ok) {
+              if (!verifyRes.ok || verifyData.ok !== true) {
                 throw new Error(verifyData.message || 'Registration verification failed.')
               }
               const payment = isRegistration ? verifyData.registration : verifyData.admission

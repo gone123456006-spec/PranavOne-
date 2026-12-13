@@ -34,6 +34,7 @@ import {
 } from './tredsdash/sections.jsx'
 import { SalesSection } from './tredsdash/sales.jsx'
 import { JobsAdminSection } from './tredsdash/jobs.jsx'
+import { JobSubscribersSection } from './tredsdash/jobSubscribers.jsx'
 import SEOHead from '../components/SEOHead.jsx'
 import './TredsDash.css'
 
@@ -45,6 +46,7 @@ const NAV = [
   { id: 'users', label: 'Registered Users', group: 'Users', icon: Users },
   { id: 'active-users', label: 'Active Users', group: 'Users', icon: Pulse },
   { id: 'subscribers', label: 'Subscribed Users', group: 'Users', icon: Crown },
+  { id: 'job-subscribers', label: 'Job Page Subscribers', group: 'Users', icon: Briefcase },
   { id: 'admissions', label: 'Admissions', group: 'Website', icon: GraduationCap },
   { id: 'registrations', label: '₹499 Registrations', group: 'Website', icon: UserPlus },
   { id: 'visitors', label: 'Visitors', group: 'Website', icon: Eye },
@@ -315,6 +317,10 @@ export default function TredsDash() {
               title="Subscribed Users"
               subtitle="Users with an active subscription"
             />
+          ) : null}
+
+          {!isSubAdmin && !selectedUserId && visibleSection === 'job-subscribers' ? (
+            <JobSubscribersSection token={token} onAuthError={onAuthError} />
           ) : null}
 
           {!isSubAdmin && !selectedUserId && visibleSection === 'admissions' ? (

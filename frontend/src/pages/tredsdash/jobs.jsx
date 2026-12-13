@@ -5,7 +5,13 @@ import { Pagination } from './ui.jsx'
 const PAGE_SIZE = 20
 const MIN_SUBTITLE_WORDS = 30
 const MAX_SUBTITLE_WORDS = 35
-const INITIAL_FORM = { title: '', subtitle: '', category: '', url: '' }
+const INITIAL_FORM = {
+  title: '',
+  subtitle: '',
+  category: '',
+  url: '',
+  applicationEmail: '',
+}
 
 function countWords(value) {
   return value.trim().split(/\s+/).filter(Boolean).length
@@ -129,6 +135,7 @@ export function JobsAdminSection({ token, onAuthError }) {
         <p className="td-muted">
           Only add listings that are still open. Use the original employer or job-portal URL; the
           form validates HTTPS format but cannot guarantee the external page remains available.
+          Add an employer application email to enable the on-site application form.
         </p>
 
         <label className="td-label" htmlFor="td-job-title">Job title</label>
@@ -189,6 +196,24 @@ export function JobsAdminSection({ token, onAuthError }) {
           required
         />
 
+        <label className="td-label" htmlFor="td-job-application-email">
+          Employer application email (optional)
+        </label>
+        <input
+          id="td-job-application-email"
+          className="td-input"
+          type="email"
+          name="applicationEmail"
+          value={form.applicationEmail}
+          onChange={updateField}
+          maxLength={254}
+          placeholder="careers@example.com"
+        />
+        <p className="td-muted">
+          Applicants use the on-site form only when a valid employer email and SMTP delivery are configured.
+          Otherwise they follow the original listing link.
+        </p>
+
         {error ? <p className="td-error" role="alert">{error}</p> : null}
         {message ? <p className="td-success" role="status">{message}</p> : null}
 
@@ -219,6 +244,9 @@ export function JobsAdminSection({ token, onAuthError }) {
               <h3>{job.title}</h3>
               {job.category ? <p className="td-muted">{job.category}</p> : null}
               <p className="td-muted">{job.subtitle}</p>
+              <p className="td-meta">
+                {job.platformApply ? 'Employer application email configured' : 'Apply through listing source'}
+              </p>
               <a
                 className="td-link td-job-admin-url"
                 href={job.sourceUrl || job.url}

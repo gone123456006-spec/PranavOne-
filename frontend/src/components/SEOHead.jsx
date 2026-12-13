@@ -53,12 +53,17 @@ export default function SEOHead({
     if (title) {
       setMeta('meta[property="og:title"]', 'content', title)
       setMeta('meta[name="twitter:title"]', 'content', title)
+      setMeta('meta[property="og:image:alt"]', 'content', title)
     }
 
     if (image) {
       setMeta('meta[property="og:image"]', 'content', image)
       setMeta('meta[name="twitter:image"]', 'content', image)
     }
+
+    setMeta('meta[property="og:site_name"]', 'content', SITE_NAME)
+    setMeta('meta[property="og:locale"]', 'content', 'en_IN')
+    setMeta('meta[name="twitter:card"]', 'content', 'summary_large_image')
 
     if (canonical) {
       setMeta('meta[property="og:url"]', 'content', canonical)

@@ -33,6 +33,7 @@ import {
   syncWebsiteLeads,
   updateLead,
 } from '../db/leadsStore.js'
+import { listJobSubscribersAdmin } from '../db/jobsPaymentsStore.js'
 import { buildUsersExcelBuffer } from '../exportUsersExcel.js'
 import { createJob, deleteJob, listJobs } from '../db/jobsStore.js'
 import {
@@ -111,6 +112,24 @@ adminRouter.post('/jobs', requireAdmin, async (req, res, next) => {
 adminRouter.delete('/jobs/:id', requireAdmin, async (req, res, next) => {
   try {
     res.json(await deleteJob(req.params.id))
+  } catch (error) {
+    next(error)
+  }
+})
+
+adminRouter.get('/job-subscribers', requireAdmin, async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store')
+    const data = await listJobSubscribersAdmin({
+      q: req.query.q,
+      status: req.query.status || 'all',
+      sort: req.query.sort || 'newest',
+      from: req.query.from,
+      to: req.query.to,
+      page: req.query.page,
+      pageSize: req.query.pageSize,
+    })
+    res.json({ dashboard: getAdminDashboardName(), ...data })
   } catch (error) {
     next(error)
   }

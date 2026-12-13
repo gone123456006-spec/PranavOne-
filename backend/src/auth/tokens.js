@@ -9,16 +9,21 @@ const REFRESH_TTL_DAYS = Number(process.env.REFRESH_TOKEN_TTL_DAYS || 30)
 const ISSUER = 'bizvyapar'
 
 function getJwtSecret() {
-  const secret = String(
-    process.env.AUTH_JWT_SECRET || process.env.ADMIN_SESSION_SECRET || '',
-  ).trim()
+  const secret = String(process.env.AUTH_JWT_SECRET || '').trim()
   if (!secret) {
     if (process.env.NODE_ENV === 'production' || process.env.RENDER) {
       throw new Error('AUTH_JWT_SECRET is required in production.')
     }
     return new TextEncoder().encode('bizvyapar-dev-auth-secret-change-me')
   }
-  return new TextEncoder().encode(secret)
+  const encoded = new TextEncoder().encode(secret)
+  if (
+    (process.env.NODE_ENV === 'production' || process.env.RENDER) &&
+    encoded.length < 32
+  ) {
+    throw new Error('AUTH_JWT_SECRET must be at least 32 bytes in production.')
+  }
+  return encoded
 }
 
 export function hashToken(raw) {
@@ -58,7 +63,7 @@ export async function verifyAccessToken(token) {
   const { payload } = await jwtVerify(token, getJwtSecret(), {
     issuer: ISSUER,
   })
-  if (payload.typ && payload.typ !== 'access') {
+  if (payload.typ !== 'access') {
     const error = new Error('Invalid access token.')
     error.status = 401
     throw error

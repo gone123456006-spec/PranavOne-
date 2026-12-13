@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { apiUrl } from '../lib/api.js'
 import {
+  getCurrentGoogleIdToken,
   isFirebaseConfigured,
   signInWithGooglePopup,
   signOutFromFirebase,
@@ -16,39 +17,15 @@ import {
 import { getTrackingIds } from '../lib/visitorTracking.js'
 
 const AuthContext = createContext(null)
-const ACCESS_KEY = 'bv_access_token'
-const REFRESH_KEY = 'bv_refresh_token'
-const USER_KEY = 'bv_auth_user'
+let currentAccessToken = null
 
-function readStored(key) {
+function clearLegacySessionStorage() {
   try {
-    return localStorage.getItem(key) || null
+    localStorage.removeItem('bv_access_token')
+    localStorage.removeItem('bv_refresh_token')
+    localStorage.removeItem('bv_auth_user')
   } catch {
-    return null
-  }
-}
-
-function readStoredUser() {
-  try {
-    const raw = localStorage.getItem(USER_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-function persistSession({ accessToken, refreshToken, user }) {
-  try {
-    if (accessToken) localStorage.setItem(ACCESS_KEY, accessToken)
-    else if (accessToken === null) localStorage.removeItem(ACCESS_KEY)
-
-    if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken)
-    else if (refreshToken === null) localStorage.removeItem(REFRESH_KEY)
-
-    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user))
-    else if (user === null) localStorage.removeItem(USER_KEY)
-  } catch {
-    // ignore quota / private mode
+    return false
   }
 }
 
@@ -61,6 +38,7 @@ function mapUserPayload(data) {
     email: u.email || null,
     name: u.name || null,
     phone: u.phone || null,
+    location: u.location || null,
     picture: u.picture || null,
     emailVerified: Boolean(u.emailVerified),
     provider: u.provider || 'local',
@@ -73,15 +51,15 @@ function toUserAuthMessage(raw, fallback = 'Something went wrong. Please try aga
   const msg = String(raw || '').trim()
   if (!msg) return fallback
   if (
-    /No account found|already (exists|registered)|Please Sign (In|Up)|valid email|valid 10-digit|full name|Mobile number|Gmail and mobile|do not match/i.test(
+    /valid email|valid 10-digit|full name|Mobile number/i.test(
       msg,
     )
   ) {
     return msg
   }
-  // Never show raw password / SQL errors to users
+  // Never show raw database or infrastructure errors to users.
   if (/password|duplicate key|unique constraint|tenants_email|users_email|SQLSTATE|ECONN|postgres|violates|constraint/i.test(msg)) {
-    return 'Could not continue. Please check your Gmail and mobile number, then try again.'
+    return 'Could not continue. Please try signing in again.'
   }
   if (/internal server|stack|at Object\./i.test(msg)) {
     return fallback
@@ -91,15 +69,16 @@ function toUserAuthMessage(raw, fallback = 'Something went wrong. Please try aga
 }
 
 export async function getAccessToken() {
-  return readStored(ACCESS_KEY)
+  return currentAccessToken
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => readStoredUser())
+  const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [signingIn, setSigningIn] = useState(false)
   const [error, setError] = useState('')
   const refreshTimerRef = useRef(null)
+  const refreshPromiseRef = useRef(null)
   const refreshAccessTokenRef = useRef(null)
 
   const clearSession = useCallback(() => {
@@ -107,16 +86,13 @@ export function AuthProvider({ children }) {
       clearTimeout(refreshTimerRef.current)
       refreshTimerRef.current = null
     }
-    persistSession({ accessToken: null, refreshToken: null, user: null })
+    currentAccessToken = null
+    clearLegacySessionStorage()
     setUser(null)
   }, [])
 
-  const applySession = useCallback((accessToken, refreshToken, nextUser) => {
-    persistSession({
-      accessToken,
-      refreshToken,
-      user: nextUser,
-    })
+  const applySession = useCallback((accessToken, nextUser) => {
+    currentAccessToken = accessToken || null
     setUser(nextUser)
   }, [])
 
@@ -132,44 +108,58 @@ export function AuthProvider({ children }) {
   }, [])
 
   const refreshAccessToken = useCallback(async () => {
-    const refreshToken = readStored(REFRESH_KEY)
-    if (!refreshToken) {
-      clearSession()
-      return null
+    if (refreshPromiseRef.current) return refreshPromiseRef.current
+    const pending = (async () => {
+      const idToken = await getCurrentGoogleIdToken()
+      if (!idToken) {
+        clearSession()
+        return null
+      }
+
+      const res = await fetch(apiUrl('/api/auth/refresh'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+        cache: 'no-store',
+      })
+
+      if (!res.ok) {
+        clearSession()
+        return null
+      }
+
+      const data = await res.json()
+      if (!data.accessToken || !data.user?.userId) {
+        clearSession()
+        return null
+      }
+
+      const nextUser = mapUserPayload(data)
+      applySession(data.accessToken, nextUser)
+      scheduleRefresh(data.expiresIn)
+      return nextUser
+    })()
+    refreshPromiseRef.current = pending
+    try {
+      return await pending
+    } finally {
+      if (refreshPromiseRef.current === pending) {
+        refreshPromiseRef.current = null
+      }
     }
-
-    const res = await fetch(apiUrl('/api/auth/refresh'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-      cache: 'no-store',
-    })
-
-    if (!res.ok) {
-      clearSession()
-      return null
-    }
-
-    const data = await res.json()
-    if (!data.accessToken || !data.refreshToken) {
-      clearSession()
-      return null
-    }
-
-    const nextUser = mapUserPayload(data)
-    applySession(data.accessToken, data.refreshToken, nextUser)
-    scheduleRefresh(data.expiresIn)
-    return nextUser
   }, [applySession, clearSession, scheduleRefresh])
 
-  refreshAccessTokenRef.current = refreshAccessToken
+  useEffect(() => {
+    refreshAccessTokenRef.current = refreshAccessToken
+  }, [refreshAccessToken])
 
   const refreshProfile = useCallback(async () => {
-    let token = readStored(ACCESS_KEY)
-    if (!token && readStored(REFRESH_KEY)) {
+    let token = currentAccessToken
+    if (!token) {
       const refreshed = await refreshAccessToken()
       if (!refreshed) return null
-      token = readStored(ACCESS_KEY)
+      token = currentAccessToken
     }
     if (!token) {
       setUser(null)
@@ -177,6 +167,7 @@ export function AuthProvider({ children }) {
     }
 
     let res = await fetch(apiUrl('/api/auth/me'), {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     })
@@ -184,8 +175,9 @@ export function AuthProvider({ children }) {
     if (res.status === 401) {
       const refreshed = await refreshAccessToken()
       if (!refreshed) return null
-      token = readStored(ACCESS_KEY)
+      token = currentAccessToken
       res = await fetch(apiUrl('/api/auth/me'), {
+        credentials: 'include',
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       })
@@ -198,17 +190,16 @@ export function AuthProvider({ children }) {
 
     const data = await res.json()
     const nextUser = mapUserPayload(data)
-    applySession(token, readStored(REFRESH_KEY), nextUser)
+    applySession(token, nextUser)
     return nextUser
   }, [applySession, clearSession, refreshAccessToken])
 
   useEffect(() => {
     let cancelled = false
+    clearLegacySessionStorage()
     ;(async () => {
       try {
-        if (readStored(ACCESS_KEY) || readStored(REFRESH_KEY)) {
-          await refreshProfile()
-        }
+        await refreshProfile()
       } catch {
         if (!cancelled) clearSession()
       } finally {
@@ -230,6 +221,7 @@ export function AuthProvider({ children }) {
       try {
         res = await fetch(apiUrl(path), {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...body,
@@ -249,23 +241,23 @@ export function AuthProvider({ children }) {
           toUserAuthMessage(
             data.message,
             res.status === 404
-              ? 'No account found. Please Sign Up.'
+              ? 'Please sign in with a verified Google account.'
               : res.status === 409
-                ? 'This Gmail or mobile is already registered. Please Sign In.'
+                ? 'This Google account is linked to a different account. Contact support.'
                 : res.status === 401
-                  ? 'Gmail and mobile do not match. Use the same details you signed up with.'
+                  ? 'Please use a verified Google account to sign in.'
                 : 'Something went wrong. Please try again.',
           ),
         )
       }
 
       const userId = data.user?.userId || data.user?.uid || data.user?.id
-      if (!data.accessToken || !data.refreshToken || !userId) {
+      if (!data.accessToken || !userId) {
         throw new Error('Something went wrong. Please try again.')
       }
 
       const nextUser = mapUserPayload(data)
-      applySession(data.accessToken, data.refreshToken, nextUser)
+      applySession(data.accessToken, nextUser)
       scheduleRefresh(data.expiresIn)
       setError('')
       return nextUser
@@ -281,17 +273,59 @@ export function AuthProvider({ children }) {
     }
   }, [applySession, scheduleRefresh])
 
-  const register = useCallback(({ name, email, phone }) => {
-    return authRequest('/api/auth/register', { name, email, phone })
-  }, [authRequest])
+  const updateProfile = useCallback(async ({ name, phone, location }) => {
+    let token = currentAccessToken
+    if (!token) {
+      await refreshAccessToken()
+      token = currentAccessToken
+    }
+    if (!token) throw new Error('Please sign in to update your profile.')
 
-  const login = useCallback(({ email, phone }) => {
-    return authRequest('/api/auth/login', { email, phone })
-  }, [authRequest])
+    let response
+    try {
+      response = await fetch(apiUrl('/api/auth/me'), {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name, phone, location }),
+      })
+    } catch {
+      throw new Error('Could not reach the server. Please try again.')
+    }
 
-  const signInWithDetails = useCallback(({ name, email, phone, location }) => {
-    return authRequest('/api/auth/continue', { name, email, phone, location })
-  }, [authRequest])
+    if (response.status === 401) {
+      const refreshed = await refreshAccessToken()
+      if (!refreshed) throw new Error('Session expired. Please sign in again.')
+      token = currentAccessToken
+      try {
+        response = await fetch(apiUrl('/api/auth/me'), {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ name, phone, location }),
+        })
+      } catch {
+        throw new Error('Could not reach the server. Please try again.')
+      }
+    }
+
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      throw new Error(
+        toUserAuthMessage(data.message, 'Could not save your profile. Please try again.'),
+      )
+    }
+
+    const nextUser = mapUserPayload(data)
+    applySession(token, nextUser)
+    return nextUser
+  }, [applySession, refreshAccessToken])
 
   const signInWithGoogle = useCallback(async () => {
     setSigningIn(true)
@@ -327,23 +361,20 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(async () => {
     try {
-      const token = readStored(ACCESS_KEY)
-      const refreshToken = readStored(REFRESH_KEY)
+      const token = currentAccessToken
       const ids = getTrackingIds()
-      if (token || refreshToken) {
-        void fetch(apiUrl('/api/auth/logout'), {
-          method: 'POST',
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            refreshToken,
-            sessionId: ids.sessionId,
-          }),
-          keepalive: true,
-        }).catch(() => null)
-      }
+      void fetch(apiUrl('/api/auth/logout'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: ids.sessionId,
+        }),
+        keepalive: true,
+      }).catch(() => null)
     } finally {
       clearSession()
       setError('')
@@ -361,9 +392,7 @@ export function AuthProvider({ children }) {
       loading,
       signingIn,
       error,
-      register,
-      login,
-      signInWithDetails,
+      updateProfile,
       signInWithGoogle,
       signOut,
       refreshProfile,
@@ -376,9 +405,7 @@ export function AuthProvider({ children }) {
       loading,
       signingIn,
       error,
-      register,
-      login,
-      signInWithDetails,
+      updateProfile,
       signInWithGoogle,
       signOut,
       refreshProfile,

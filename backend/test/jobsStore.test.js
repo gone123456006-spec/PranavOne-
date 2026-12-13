@@ -4,6 +4,7 @@ import {
   createExternalJobDocument,
   createJobDocument,
   JOB_LIFETIME_MS,
+  toJob,
 } from '../src/db/jobsStore.js'
 
 const validSubtitle =
@@ -46,6 +47,28 @@ test('job listing creation rejects non-HTTPS and credential-bearing links', () =
   )
 })
 
+test('job application email enables the on-site form without exposing the address', () => {
+  const job = createJobDocument({
+    title: 'Accounts Executive',
+    subtitle: validSubtitle,
+    url: 'https://example.com/jobs/accounts-executive',
+    applicationEmail: ' Careers@Example.com ',
+  })
+
+  assert.equal(job.applicationEmail, 'careers@example.com')
+  assert.equal(toJob(job).platformApply, true)
+  assert.equal(toJob(job).applicationEmail, undefined)
+  assert.throws(
+    () => createJobDocument({
+      title: 'Accounts Executive',
+      subtitle: validSubtitle,
+      url: 'https://example.com/jobs/accounts-executive',
+      applicationEmail: 'not-an-email',
+    }),
+    { status: 400 },
+  )
+})
+
 test('external listings keep their source link and expire seven days after publication', () => {
   const now = new Date('2026-12-03T12:00:00.000Z')
   const publishedAt = new Date('2026-12-01T12:00:00.000Z')
@@ -59,6 +82,7 @@ test('external listings keep their source link and expire seven days after publi
       jobIndustry: ['Accounting & Finance'],
       pubDate: publishedAt.toISOString(),
       url: 'https://jobicy.com/jobs/123-remote-accounts-executive',
+      application_email: 'Hiring@Example.com',
     },
     now,
   )
@@ -68,6 +92,9 @@ test('external listings keep their source link and expire seven days after publi
   assert.equal(job.sourceUrl, job.url)
   assert.equal(job.category, 'Accounting & Finance')
   assert.equal(job.directApply, false)
+  assert.equal(job.applicationEmail, 'hiring@example.com')
+  assert.equal(toJob(job).platformApply, true)
+  assert.equal(toJob(job).applicationEmail, undefined)
   assert.equal(job.publishedAt.getTime(), publishedAt.getTime())
   assert.equal(job.expiresAt.getTime() - publishedAt.getTime(), JOB_LIFETIME_MS)
 })

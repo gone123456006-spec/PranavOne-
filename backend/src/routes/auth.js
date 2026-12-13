@@ -2,14 +2,12 @@ import { Router } from 'express'
 import { requireAuth } from '../db/authMiddleware.js'
 import { authRateLimit } from '../auth/rateLimit.js'
 import {
+  ensureTenantForUser,
   getSubscriptionByUserId,
   issueTokenPair,
-  loginWithEmailPhone,
-  registerUser,
   revokeAllRefreshTokensForUser,
   revokeRefreshToken,
   rotateRefreshToken,
-  signInWithDetails,
   signInWithGoogle,
   updateUserProfile,
 } from '../auth/userStore.js'
@@ -23,11 +21,47 @@ import { isMongoEnabled } from '../db/mongo.js'
 
 export const authRouter = Router()
 
+const REFRESH_COOKIE = 'bv_refresh'
+
+authRouter.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store')
+  next()
+})
+
 function clientIp(req) {
-  const forwarded = String(req.headers['x-forwarded-for'] || '')
-    .split(',')[0]
-    .trim()
-  return forwarded || req.ip || req.socket?.remoteAddress || ''
+  return req.ip || req.socket?.remoteAddress || ''
+}
+
+function refreshCookieOptions(maxAge) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER),
+    sameSite: 'lax',
+    path: '/api/auth',
+    ...(maxAge ? { maxAge } : {}),
+  }
+}
+
+function readRefreshCookie(req) {
+  const cookies = String(req.headers.cookie || '').split(';')
+  const entry = cookies.find((cookie) => cookie.trim().startsWith(`${REFRESH_COOKIE}=`))
+  if (!entry) return ''
+  const value = entry.trim().slice(REFRESH_COOKIE.length + 1)
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return ''
+  }
+}
+
+function setRefreshCookie(res, tokens) {
+  const expiresAt = new Date(tokens.refreshExpiresAt).getTime()
+  const maxAge = Math.max(0, expiresAt - Date.now())
+  res.cookie(REFRESH_COOKIE, tokens.refreshToken, refreshCookieOptions(maxAge))
+}
+
+function clearRefreshCookie(res) {
+  res.clearCookie(REFRESH_COOKIE, refreshCookieOptions())
 }
 
 /** Never leak SQL / infra wording to clients. */
@@ -37,21 +71,13 @@ function userFacingAuthError(error, fallback = 'Something went wrong. Please try
 
   // Keep intentional auth guidance messages
   if (
-    /No account found|already (exists|registered)|Please Sign (In|Up)|valid email|valid 10-digit|full name|Mobile number|Gmail and mobile|do not match|Google sign-in is currently unavailable|Google sign-in token is invalid|Missing Google sign-in token|Google did not provide a valid account|linked to a different account|account is unavailable/i.test(
+    /Google sign-in|Google did not provide a valid account|linked to a different account|account is unavailable|verified Google account/i.test(
       raw,
     )
   ) {
     return {
       status: error?.status && error.status >= 400 ? error.status : 400,
       message: raw,
-    }
-  }
-
-  // Legacy password column / wording — treat as soft infra issue, not user fault
-  if (/password/i.test(raw)) {
-    return {
-      status: 503,
-      message: 'Account service is updating. Please try again in a moment.',
     }
   }
 
@@ -101,15 +127,9 @@ function publicUser(user, tenantId, subscription) {
 authRouter.get('/status', (_req, res) => {
   res.json({
     configured: true,
-    provider: 'firebase-google+name-email-phone',
-    passwordRequired: false,
-    passwordAuth: false,
+    provider: 'firebase-google',
     database: isMongoEnabled() ? 'mongodb' : 'none',
-    modes: {
-      signUp: 'name + gmail + mobile (create account)',
-      signIn: 'gmail + mobile (existing account)',
-      googleSignIn: 'Firebase Google account',
-    },
+    signIn: 'verified Google account',
     accessTokenTtl: process.env.ACCESS_TOKEN_TTL || '15m',
     isolation: 'per-user-database',
   })
@@ -133,6 +153,7 @@ async function completeAuth(req, res, authFn) {
         ? Promise.resolve(authSub)
         : getSubscriptionByUserId(user.id),
     ])
+    setRefreshCookie(res, tokens)
 
     const sessionId = String(req.body?.sessionId || '').trim() || undefined
     const visitorId = String(req.body?.visitorId || '').trim() || null
@@ -152,28 +173,17 @@ async function completeAuth(req, res, authFn) {
       user: publicUser(user, tenantId, subscription),
       subscription,
       accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
       expiresIn: tokens.expiresIn,
     })
   } catch (error) {
     console.error('Auth failed:', error.message)
     const facing = userFacingAuthError(
       error,
-      'Could not continue. Please check your details.',
+      'Could not continue. Please try signing in again.',
     )
     return res.status(facing.status).json({ message: facing.message })
   }
 }
-
-/** POST /api/auth/register — Sign Up (Name + Gmail + mobile) */
-authRouter.post('/register', authRateLimit(), (req, res) =>
-  completeAuth(req, res, registerUser),
-)
-
-/** POST /api/auth/login — Sign In (Gmail + mobile only) */
-authRouter.post('/login', authRateLimit(), (req, res) =>
-  completeAuth(req, res, loginWithEmailPhone),
-)
 
 /** POST /api/auth/google — verify Firebase Google identity and issue app session */
 authRouter.post('/google', authRateLimit(), (req, res) =>
@@ -198,47 +208,43 @@ authRouter.post('/google', authRateLimit(), (req, res) =>
   }),
 )
 
-/** POST /api/auth/continue — simple create-or-sign-in (name optional if account exists) */
-authRouter.post('/continue', authRateLimit(), (req, res) =>
-  completeAuth(req, res, async ({ name, email, phone, location }) => {
-    try {
-      return await signInWithDetails({ name, email, phone, location })
-    } catch (error) {
-      if (/full name/i.test(error.message || '')) {
-        try {
-          return await loginWithEmailPhone({ email, phone, location })
-        } catch {
-          throw error
-        }
-      }
-      throw error
-    }
-  }),
-)
-
 /** POST /api/auth/refresh — rotate refresh token, issue new access token */
 authRouter.post('/refresh', authRateLimit({ maxPerIp: 60 }), async (req, res) => {
   try {
-    const refreshToken = String(req.body?.refreshToken || '').trim()
-    if (!refreshToken) {
-      return res.status(400).json({ message: 'Missing refresh token.' })
+    const refreshToken = readRefreshCookie(req)
+    if (!refreshToken || !req.body?.idToken) {
+      clearRefreshCookie(res)
+      return res.status(401).json({ message: 'Session expired. Please sign in again.' })
+    }
+    const identity = await verifyFirebaseIdToken(req.body.idToken)
+    if (
+      identity.firebase?.sign_in_provider !== 'google.com' ||
+      identity.email_verified !== true
+    ) {
+      clearRefreshCookie(res)
+      return res.status(401).json({ message: 'Please use a verified Google account to sign in.' })
     }
     const rotated = await rotateRefreshToken(refreshToken, {
       userAgent: req.headers['user-agent'],
       ip: clientIp(req),
-    })
-    const tenantId = `uid_${rotated.user.id}`
+    }, identity)
+    setRefreshCookie(res, rotated)
+    const tenantId = await ensureTenantForUser(rotated.user)
     const subscription = await getSubscriptionByUserId(rotated.user.id)
     return res.json({
       user: publicUser(rotated.user, tenantId, subscription),
       subscription,
       accessToken: rotated.accessToken,
-      refreshToken: rotated.refreshToken,
       expiresIn: rotated.expiresIn,
     })
   } catch (error) {
-    return res.status(error.status || 401).json({
-      message: error.message || 'Session expired. Please sign in again.',
+    clearRefreshCookie(res)
+    console.error('Session refresh failed:', error.message)
+    const status = error.status && error.status < 500 ? error.status : 503
+    return res.status(status).json({
+      message: status === 401
+        ? 'Session expired. Please sign in again.'
+        : 'Could not refresh your session. Please try again.',
     })
   }
 })
@@ -246,7 +252,9 @@ authRouter.post('/refresh', authRateLimit({ maxPerIp: 60 }), async (req, res) =>
 /** POST /api/auth/logout — revoke refresh token (and optional all sessions) */
 authRouter.post('/logout', async (req, res) => {
   try {
-    const refreshToken = String(req.body?.refreshToken || '').trim()
+    const refreshToken =
+      readRefreshCookie(req) ||
+      String(req.body?.refreshToken || '').trim()
     if (refreshToken) await revokeRefreshToken(refreshToken)
 
     // If access token present, optionally revoke all sessions
@@ -271,11 +279,12 @@ authRouter.post('/logout', async (req, res) => {
       }).catch(() => undefined)
     }
 
+    clearRefreshCookie(res)
     return res.json({ ok: true })
   } catch (error) {
-    return res.status(error.status || 500).json({
-      message: error.message || 'Logout failed.',
-    })
+    clearRefreshCookie(res)
+    console.error('Logout failed:', error.message)
+    return res.status(500).json({ message: 'Could not complete sign out.' })
   }
 })
 
@@ -290,6 +299,7 @@ authRouter.get('/me', requireAuth, async (req, res) => {
           email: req.auth.email,
           name: req.auth.name,
           phone: req.auth.phone,
+          location: req.auth.location,
           picture: req.auth.picture,
           emailVerified: req.auth.emailVerified,
           provider: req.auth.provider,
@@ -306,8 +316,12 @@ authRouter.get('/me', requireAuth, async (req, res) => {
       },
     })
   } catch (error) {
-    return res.status(error.status || 401).json({
-      message: error.message || 'Session expired. Please sign in again.',
+    console.error('Auth profile load failed:', error.message)
+    const status = error.status && error.status < 500 ? error.status : 503
+    return res.status(status).json({
+      message: status === 401
+        ? 'Session expired. Please sign in again.'
+        : 'Could not load your profile. Please try again.',
     })
   }
 })
@@ -318,6 +332,7 @@ authRouter.patch('/me', requireAuth, async (req, res) => {
     const user = await updateUserProfile(req.auth.userId, {
       name: req.body?.name,
       phone: req.body?.phone,
+      location: req.body?.location,
     })
     const subscription = await getSubscriptionByUserId(req.auth.userId)
     return res.json({
@@ -325,8 +340,12 @@ authRouter.patch('/me', requireAuth, async (req, res) => {
       subscription,
     })
   } catch (error) {
-    return res.status(error.status || 500).json({
-      message: error.message || 'Could not update profile.',
+    console.error('Auth profile update failed:', error.message)
+    const status = error.status && error.status < 500 ? error.status : 503
+    return res.status(status).json({
+      message: status < 500
+        ? error.message
+        : 'Could not update your profile. Please try again.',
     })
   }
 })
@@ -340,8 +359,12 @@ authRouter.get('/subscription', requireAuth, async (req, res) => {
       subscription,
     })
   } catch (error) {
-    return res.status(error.status || 500).json({
-      message: error.message || 'Could not load subscription.',
+    console.error('Subscription load failed:', error.message)
+    const status = error.status && error.status < 500 ? error.status : 503
+    return res.status(status).json({
+      message: status === 401
+        ? 'Session expired. Please sign in again.'
+        : 'Could not load your subscription. Please try again.',
     })
   }
 })
