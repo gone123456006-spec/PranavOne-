@@ -8,6 +8,11 @@ import {
   useState,
 } from 'react'
 import { apiUrl } from '../lib/api.js'
+import {
+  isFirebaseConfigured,
+  signInWithGooglePopup,
+  signOutFromFirebase,
+} from '../lib/firebase.js'
 import { getTrackingIds } from '../lib/visitorTracking.js'
 
 const AuthContext = createContext(null)
@@ -56,7 +61,7 @@ function mapUserPayload(data) {
     email: u.email || null,
     name: u.name || null,
     phone: u.phone || null,
-    picture: null,
+    picture: u.picture || null,
     emailVerified: Boolean(u.emailVerified),
     provider: u.provider || 'local',
     tenantId: u.tenantId || null,
@@ -216,7 +221,7 @@ export function AuthProvider({ children }) {
     }
   }, [refreshProfile, clearSession])
 
-  async function authRequest(path, body) {
+  const authRequest = useCallback(async (path, body) => {
     setSigningIn(true)
     setError('')
     try {
@@ -274,21 +279,53 @@ export function AuthProvider({ children }) {
     } finally {
       setSigningIn(false)
     }
-  }
+  }, [applySession, scheduleRefresh])
 
-  async function register({ name, email, phone }) {
+  const register = useCallback(({ name, email, phone }) => {
     return authRequest('/api/auth/register', { name, email, phone })
-  }
+  }, [authRequest])
 
-  async function login({ email, phone }) {
+  const login = useCallback(({ email, phone }) => {
     return authRequest('/api/auth/login', { email, phone })
-  }
+  }, [authRequest])
 
-  async function signInWithDetails({ name, email, phone, location }) {
+  const signInWithDetails = useCallback(({ name, email, phone, location }) => {
     return authRequest('/api/auth/continue', { name, email, phone, location })
-  }
+  }, [authRequest])
 
-  async function signOut() {
+  const signInWithGoogle = useCallback(async () => {
+    setSigningIn(true)
+    setError('')
+    let credential
+    try {
+      credential = await signInWithGooglePopup()
+    } catch (err) {
+      const message =
+        err.code === 'auth/popup-closed-by-user'
+          ? 'Google sign-in was cancelled.'
+          : err.code === 'auth/popup-blocked'
+            ? 'Allow pop-ups to continue with Google.'
+            : err.code === 'auth/unauthorized-domain'
+              ? 'This site is not authorized for Google sign-in.'
+              : toUserAuthMessage(err.message)
+      setError(message)
+      setSigningIn(false)
+      throw new Error(message)
+    }
+
+    setSigningIn(false)
+    let idToken
+    try {
+      idToken = await credential.user.getIdToken()
+    } catch (err) {
+      const message = toUserAuthMessage(err.message)
+      setError(message)
+      throw new Error(message)
+    }
+    return authRequest('/api/auth/google', { idToken })
+  }, [authRequest])
+
+  const signOut = useCallback(async () => {
     try {
       const token = readStored(ACCESS_KEY)
       const refreshToken = readStored(REFRESH_KEY)
@@ -310,8 +347,13 @@ export function AuthProvider({ children }) {
     } finally {
       clearSession()
       setError('')
+      try {
+        await signOutFromFirebase()
+      } catch (err) {
+        console.warn('[auth] Could not sign out from Firebase.', err)
+      }
     }
-  }
+  }, [clearSession])
 
   const value = useMemo(
     () => ({
@@ -322,12 +364,26 @@ export function AuthProvider({ children }) {
       register,
       login,
       signInWithDetails,
+      signInWithGoogle,
       signOut,
       refreshProfile,
       refreshAccessToken,
       isConfigured: true,
+      isFirebaseConfigured,
     }),
-    [user, loading, signingIn, error, refreshProfile, refreshAccessToken],
+    [
+      user,
+      loading,
+      signingIn,
+      error,
+      register,
+      login,
+      signInWithDetails,
+      signInWithGoogle,
+      signOut,
+      refreshProfile,
+      refreshAccessToken,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
