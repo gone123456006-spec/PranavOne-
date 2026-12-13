@@ -803,7 +803,7 @@ export default function Jobs() {
                   </div>
                 </div>
               </details>
-            ) : isFirebaseConfigured ? (
+            ) : (
               <div className="jobs-login-wrap">
                 <button
                   className="jobs-google-signin"
@@ -819,7 +819,7 @@ export default function Jobs() {
                   Sign in
                 </button>
               </div>
-            ) : null}
+            )}
             <Link
               className="jobs-bucket-link"
               to="/bucket"
